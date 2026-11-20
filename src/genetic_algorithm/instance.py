@@ -1,11 +1,17 @@
-def load_dataset():
+def load_constraints():
 
-    file = open("Dataset/Instance3.txt", "r") 
+    file = open("Dataset/Instance3.txt", "r")
 
     days = 0
     shifts = []
     nurses = []
     coverage = []
+    shift_on_requests = []
+    shift_off_requests = []
+    shift_durations = {}
+    forbidden_shifts = {}
+    nurse_min_minutes = {}
+    nurse_max_minutes = {}
 
     section = ""
 
@@ -24,23 +30,41 @@ def load_dataset():
             days = int(line)
 
         elif section == "SECTION_SHIFTS":
-            shifts.append(line.split(",")[0])
+            parts = line.split(",")
+            shift = parts[0]
+            shifts.append(shift)
+            shift_durations[shift] = int(parts[1])
+            forbidden_shifts[shift] = parts[2].split("|")
 
         elif section == "SECTION_STAFF":
-            nurse = line.split(",")[0]
+            parts = line.split(",")
+            nurse = parts[0]
             nurses.append(nurse)
+            nurse_max_minutes[nurse] = int(parts[2])
+            nurse_min_minutes[nurse] = int(parts[3])
+
+        elif section == "SECTION_SHIFT_ON_REQUESTS":
+            parts = line.split(",")
+            shift_on_requests.append([
+                parts[0], int(parts[1]), parts[2], int(parts[3])
+            ])
+
+        elif section == "SECTION_SHIFT_OFF_REQUESTS":
+            parts = line.split(",")
+            shift_off_requests.append([
+                parts[0], int(parts[1]), parts[2], int(parts[3])
+            ])
 
         elif section == "SECTION_COVER":
             parts = line.split(",")
-
             coverage.append([
-                int(parts[0]),
-                parts[1],
-                int(parts[2]),
-                int(parts[3]),
-                int(parts[4])
+                int(parts[0]), parts[1], int(parts[2]),
+                int(parts[3]), int(parts[4])
             ])
 
     file.close()
 
-    return days, shifts, nurses, coverage
+
+    return (days, shifts, nurses, coverage, shift_on_requests,
+            shift_off_requests, shift_durations, forbidden_shifts,
+            nurse_min_minutes, nurse_max_minutes)
