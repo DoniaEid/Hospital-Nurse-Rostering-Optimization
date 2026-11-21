@@ -1,4 +1,6 @@
-from instance import load_constraints
+
+from genetic_algorithm.instance import load_constraints
+
 (
     days,
     shifts,
@@ -18,9 +20,10 @@ NIGHT_PENALTY = 10
 WORKLOAD_WEIGHT = 1
 
 
-def calculate_fitness(individual):
+def calculate_penalties(individual):
 
-    penalty = 0
+    hard_penalty = 0
+    soft_penalty = 0
 
     # 1. Minimum Staffing Coverage (Hard)
     for requirement in coverage:
@@ -28,6 +31,7 @@ def calculate_fitness(individual):
         day = requirement[0]
         shift = requirement[1]
         required = requirement[2]
+
         assigned = 0
 
         for schedule in individual:
@@ -35,9 +39,10 @@ def calculate_fitness(individual):
                 assigned += 1
 
         if assigned < required:
-            penalty += (required - assigned) * HARD_PENALTY
+            hard_penalty += (required - assigned) * HARD_PENALTY
 
-    # 2. Forbidden shift order (Hard)
+
+    # 2. Forbidden Shift Order (Hard)
     for schedule in individual:
 
         for day in range(len(schedule) - 1):
@@ -46,7 +51,8 @@ def calculate_fitness(individual):
             next_shift = schedule[day + 1]
 
             if next_shift in forbidden_shifts.get(current_shift, []):
-                penalty += HARD_PENALTY
+                hard_penalty += HARD_PENALTY
+
 
     # 3. Nurse Shift Preferences (Soft)
     for request in shift_on_requests:
@@ -59,7 +65,8 @@ def calculate_fitness(individual):
         nurse_index = nurses.index(nurse_name)
 
         if individual[nurse_index][day] != requested_shift:
-            penalty += weight
+            soft_penalty += weight
+
 
     for request in shift_off_requests:
 
@@ -71,7 +78,8 @@ def calculate_fitness(individual):
         nurse_index = nurses.index(nurse_name)
 
         if individual[nurse_index][day] == requested_shift:
-            penalty += weight
+            soft_penalty += weight
+
 
     # 4. Minimize Consecutive Night Shifts (Soft)
     for schedule in individual:
@@ -84,10 +92,11 @@ def calculate_fitness(individual):
                 consecutive_nights += 1
 
                 if consecutive_nights > 1:
-                    penalty += NIGHT_PENALTY
+                    soft_penalty += NIGHT_PENALTY
 
             else:
                 consecutive_nights = 0
+
 
     # 5. Workload Fairness (Soft)
     workloads = {}
@@ -97,22 +106,39 @@ def calculate_fitness(individual):
         total_minutes = 0
 
         for shift in individual[i]:
+
             if shift != "OFF":
                 total_minutes += shift_durations[shift]
 
-        contract = (nurse_min_minutes[nurses[i]], nurse_max_minutes[nurses[i]])
+        contract = (
+            nurse_min_minutes[nurses[i]],
+            nurse_max_minutes[nurses[i]]
+        )
 
         if contract not in workloads:
             workloads[contract] = []
 
         workloads[contract].append(total_minutes)
 
+
     for group in workloads.values():
 
         average = sum(group) / len(group)
 
         for workload in group:
-            difference_in_hours = abs(workload - average) / 60
-            penalty += difference_in_hours * WORKLOAD_WEIGHT
 
-    return penalty
+            difference_in_hours = abs(workload - average) / 60
+
+            soft_penalty += difference_in_hours * WORKLOAD_WEIGHT
+
+
+    # Return both penalties
+    return hard_penalty, soft_penalty
+
+
+# Calculate Fitness
+def calculate_fitness(individual):
+
+    hard_penalty, soft_penalty = calculate_penalties(individual)
+
+    return hard_penalty + soft_penalty

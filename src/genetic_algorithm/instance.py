@@ -1,6 +1,7 @@
+
 def load_constraints():
 
-    file = open("Dataset/Instance3.txt", "r")
+    file = open("../Dataset/Instance3.txt", "r")
 
     days = 0
     shifts = []
@@ -64,7 +65,16 @@ def load_constraints():
 
     file.close()
 
+    return (
+        days,
+        shifts,
+        nurses,
+        coverage,
+        shift_on_requests,
+        shift_off_requests,
+        shift_durations,
+        forbidden_shifts,
+        nurse_min_minutes,
+        nurse_max_minutes
+    )
 
-    return (days, shifts, nurses, coverage, shift_on_requests,
-            shift_off_requests, shift_durations, forbidden_shifts,
-            nurse_min_minutes, nurse_max_minutes)
