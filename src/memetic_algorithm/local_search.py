@@ -2,7 +2,7 @@
 import random
 import copy
 
-from genetic_algorithm.fitness import calculate_penalties
+from shared.fitness import calculate_penalties
 
 def local_search(individual, shifts, max_attempts=10):
 

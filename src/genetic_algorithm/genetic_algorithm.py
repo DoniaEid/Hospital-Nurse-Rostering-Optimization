@@ -1,8 +1,8 @@
-from genetic_algorithm.fitness import calculate_fitness, calculate_penalties
-from genetic_algorithm.parent_selection import select_parents
-from genetic_algorithm.crossover import crossover
-from genetic_algorithm.mutation import mutate
-from genetic_algorithm.survivor_selection import select_survivors
+from shared.fitness import calculate_fitness, calculate_penalties
+from shared.parent_selection import select_parents
+from shared.crossover import crossover
+from shared.mutation import mutate
+from shared.survivor_selection import select_survivors
 
 
 def run_genetic_algorithm(

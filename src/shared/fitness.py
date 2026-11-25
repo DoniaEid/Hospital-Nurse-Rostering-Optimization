@@ -1,5 +1,5 @@
 
-from genetic_algorithm.instance import load_constraints
+from shared.instance import load_constraints
 
 (
     days,

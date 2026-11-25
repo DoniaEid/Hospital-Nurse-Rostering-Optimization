@@ -1,4 +1,4 @@
-from genetic_algorithm.fitness import calculate_fitness, calculate_penalties
+from shared.fitness import calculate_fitness, calculate_penalties
 
 def run_backtracking(
     days,

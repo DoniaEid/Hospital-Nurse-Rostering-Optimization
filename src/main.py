@@ -1,8 +1,8 @@
 from memetic_algorithm.memetic_algorithm import run_memetic_algorithm as run_ma
 from genetic_algorithm.genetic_algorithm import run_genetic_algorithm as run_ga
 from backtracking.backtracking_algorithm import run_backtracking as run_bt
-from genetic_algorithm.instance import load_constraints
-from genetic_algorithm.population import create_population
+from shared.instance import load_constraints
+from shared.population import create_population
 import copy
 
 
