@@ -6,7 +6,8 @@ from shared.survivor_selection import select_survivors
 
 
 def run_genetic_algorithm(
-    days, shifts, initial_population, max_generations=100
+    days, shifts, initial_population, max_generations=100,
+    mutations_per_child=2
 ):
 
     population = initial_population
@@ -29,8 +30,10 @@ def run_genetic_algorithm(
 
             child1, child2 = crossover(parent1, parent2)
 
-            mutate(child1, shifts)
-            mutate(child2, shifts)
+            # More than one mutation per child -> better exploration
+            for _ in range(mutations_per_child):
+                mutate(child1, shifts)
+                mutate(child2, shifts)
 
             new_population.append(child1)
             new_population.append(child2)

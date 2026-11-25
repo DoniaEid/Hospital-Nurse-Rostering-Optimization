@@ -20,11 +20,11 @@ import copy
 ) = load_constraints()
 
 
-population_size = 10
-max_generations = 100
+population_size = 50
+max_generations = 500
 
 
-# Create Initial Population ONCE
+# Create initial population
 initial_population = create_population(
     nurses,
     days,
@@ -37,10 +37,17 @@ initial_population = create_population(
 ga_fitness, ga_hard, ga_soft, ga_best = run_ga(
     days,
     shifts,
-    copy.deepcopy(initial_population),
+    initial_population,
     max_generations
 )
 
+# Run Memetic Algorithm
+ma_fitness, ma_hard, ma_soft, ma_best = run_ma(
+    days,
+    shifts,
+    copy.deepcopy(initial_population),
+    max_generations
+)
 
 # Run Backtracking Search (hard-constraint feasible schedule)
 bt_fitness, bt_hard, bt_soft, bt_best = run_bt(
@@ -56,17 +63,7 @@ bt_fitness, bt_hard, bt_soft, bt_best = run_bt(
     nurse_max_minutes
 )
 
-
-# Run Memetic Algorithm
-ma_fitness, ma_hard, ma_soft, ma_best = run_ma(
-    days,
-    shifts,
-    copy.deepcopy(initial_population),
-    max_generations
-)
-
-
-# Print Final Comparison
+# Final Comparison
 print("\n========== FINAL COMPARISON ==========")
 
 print("\nGenetic Algorithm (GA)")
