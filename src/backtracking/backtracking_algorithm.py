@@ -11,6 +11,8 @@ def run_backtracking(
     forbidden_shifts=None,
     nurse_min_minutes=None,
     nurse_max_minutes=None,
+    constraints=None,
+    progress_callback=None,
 ):
 
     del shift_on_requests, shift_off_requests, shift_durations
@@ -59,9 +61,15 @@ def run_backtracking(
                 return False
         return True
 
+    nodes_visited = 0
+
     def assign_day(day):
+        nonlocal nodes_visited
         if day == days:
             return True
+
+        if progress_callback is not None:
+            progress_callback(day, nodes_visited)
 
         slots = []
         for shift in shifts:
@@ -73,6 +81,14 @@ def run_backtracking(
         used_today = set()
 
         def assign_slot(slot_index):
+            nonlocal nodes_visited
+            nodes_visited += 1
+            if (
+                progress_callback is not None
+                and nodes_visited % 50000 == 0
+            ):
+                progress_callback(day, nodes_visited)
+
             if slot_index == len(slots):
                 return next_day_is_feasible(day) and assign_day(day + 1)
 
@@ -96,6 +112,6 @@ def run_backtracking(
     if not assign_day(0):
         raise ValueError("No schedule satisfies the hard constraints for this instance.")
 
-    best_fitness = calculate_fitness(schedule)
-    best_hard, best_soft = calculate_penalties(schedule)
+    best_fitness = calculate_fitness(schedule, constraints)
+    best_hard, best_soft = calculate_penalties(schedule, constraints)
     return best_fitness, best_hard, best_soft, schedule

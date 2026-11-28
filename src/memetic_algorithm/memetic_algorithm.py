@@ -8,7 +8,8 @@ from memetic_algorithm.local_search import local_search
 
 
 def run_memetic_algorithm(
-    days, shifts, initial_population, max_generations=100
+    days, shifts, initial_population, max_generations=100,
+    constraints=None, progress_callback=None
 ):
 
     population = initial_population
@@ -19,7 +20,7 @@ def run_memetic_algorithm(
         fitness_scores = []
 
         for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+            fitness_scores.append(calculate_fitness(individual, constraints))
 
         new_population = []
 
@@ -35,8 +36,8 @@ def run_memetic_algorithm(
             mutate(child2, shifts)
 
             # Apply Local Search
-            child1 = local_search(child1, shifts)
-            child2 = local_search(child2, shifts)
+            child1 = local_search(child1, shifts, constraints=constraints)
+            child2 = local_search(child2, shifts, constraints=constraints)
 
             new_population.append(child1)
             new_population.append(child2)
@@ -49,7 +50,7 @@ def run_memetic_algorithm(
         fitness_scores = []
 
         for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+            fitness_scores.append(calculate_fitness(individual, constraints))
 
         # Select survivors
         population = select_survivors(
@@ -59,23 +60,21 @@ def run_memetic_algorithm(
         )
 
         best_penalty = min(
-            calculate_fitness(individual)
+            calculate_fitness(individual, constraints)
             for individual in population
         )
 
-        print(
-            "MA Generation:", generation + 1,
-            "Best Penalty:", best_penalty
-        )
+        if progress_callback is not None:
+            progress_callback(generation + 1, max_generations, best_penalty)
 
     # Find best individual
     best_individual = min(
         population,
-        key=calculate_fitness
+        key=lambda ind: calculate_fitness(ind, constraints)
     )
 
-    best_fitness = calculate_fitness(best_individual)
+    best_fitness = calculate_fitness(best_individual, constraints)
 
-    best_hard, best_soft = calculate_penalties(best_individual)
+    best_hard, best_soft = calculate_penalties(best_individual, constraints)
 
     return best_fitness, best_hard, best_soft, best_individual

@@ -1,0 +1,377 @@
+================================================================================
+CHANGES LOG — Hospital Nurse Rostering Optimization Algorithms
+================================================================================
+
+الهدف من التعديلات: تجهيز الكود عشان نقدر نبني عليه Streamlit GUI
+(app.py في root المشروع) من غير ما نكسر الكود الأصلي.
+src/main.py لسه شغال زي ما هو لأن كل التعديلات backward-compatible
+(كل الباراميترز الجديدة optional وليها default None).
+
+ملخص التعديلات على مستويين:
+  1) دعم constraints اختيارية → عشان الـ GUI يقدر يشغّل على dataset مخصص
+     (ملف مرفوع من المستخدم) مش بس Instance3.txt.
+  2) دعم progress_callback → عشان الـ GUI يعرض progress bar أثناء التشغيل
+     بدل ما يستنى الخوارزمية تخلص في صمت.
+
+الملفات الجديدة (مش تعديلات):
+  - app.py            → واجهة Streamlit كاملة
+  - requirements.txt  → streamlit + pandas
+
+================================================================================
+1) src/shared/instance.py
+================================================================================
+
+السبب: الدالة load_constraints() كانت مثبتة على ملف واحد بس
+(Dataset/Instance3.txt). عشان الـ GUI يدعم رفع instance مخصص،
+خلينا المسار parameter.
+
+--- قبل ---
+def load_constraints():
+
+    dataset_path = Path(__file__).resolve().parents[2] / "Dataset" / "Instance3.txt"
+    file = open(dataset_path, "r", encoding="utf-8")
+
+--- بعد ---
+def load_constraints(path=None):
+
+    if path is None:
+        dataset_path = Path(__file__).resolve().parents[2] / "Dataset" / "Instance3.txt"
+    else:
+        dataset_path = Path(path)
+    file = open(dataset_path, "r", encoding="utf-8")
+
+ملاحظة: أي call قديم من غير arguments لسه شغال بنفس السلوك.
+
+================================================================================
+2) src/shared/fitness.py
+================================================================================
+
+السبب: الملف كان بيعمل load_constraints() وقت الـ import وبيربط كل دوال
+الحساب بالـ globals دي. يعني مستحيل تحسب fitness على dataset مختلف
+في نفس الـ process. الحل: DEFAULT_CONSTRAINTS كـ fallback +
+باراميتر constraints اختياري في calculate_penalties و calculate_fitness.
+
+--- قبل ---
+) = load_constraints()
+
+
+HARD_PENALTY = 100
+NIGHT_PENALTY = 10
+WORKLOAD_WEIGHT = 1
+
+
+def calculate_penalties(individual):
+
+    hard_penalty = 0
+    soft_penalty = 0
+
+--- بعد ---
+) = load_constraints()
+
+DEFAULT_CONSTRAINTS = (
+    days,
+    shifts,
+    nurses,
+    coverage,
+    shift_on_requests,
+    shift_off_requests,
+    shift_durations,
+    forbidden_shifts,
+    nurse_min_minutes,
+    nurse_max_minutes
+)
+
+
+HARD_PENALTY = 100
+NIGHT_PENALTY = 10
+WORKLOAD_WEIGHT = 1
+
+
+def calculate_penalties(individual, constraints=None):
+
+    if constraints is None:
+        constraints = DEFAULT_CONSTRAINTS
+
+    (
+        days,
+        shifts,
+        nurses,
+        coverage,
+        shift_on_requests,
+        shift_off_requests,
+        shift_durations,
+        forbidden_shifts,
+        nurse_min_minutes,
+        nurse_max_minutes
+    ) = constraints
+
+    hard_penalty = 0
+    soft_penalty = 0
+
+الجزء ده اتكرر في كل أماكن استخدام المتغيرات جوا الدالة — الـ unpack
+بيحصل محلياً جوا calculate_penalties فمفيش أي تغيير في منطق الحساب نفسه.
+
+--- قبل (calculate_fitness) ---
+def calculate_fitness(individual):
+
+    hard_penalty, soft_penalty = calculate_penalties(individual)
+
+    return hard_penalty + soft_penalty
+
+--- بعد ---
+def calculate_fitness(individual, constraints=None):
+
+    hard_penalty, soft_penalty = calculate_penalties(individual, constraints)
+
+    return hard_penalty + soft_penalty
+
+================================================================================
+3) src/genetic_algorithm/genetic_algorithm.py
+================================================================================
+
+السبب:
+  - تمرير constraints لكل استدعاءات calculate_fitness/calculate_penalties
+    عشان الخوارزمية تشتغل على أي dataset.
+  - استبدال print("GA Generation...") بـ progress_callback اختياري
+    عشان الـ GUI يعرض progress bar. الـ print اتشال لأنه هيطبع
+    500 سطر والـ GUI بيعمل redirect_stdout أصلاً — لكن الأهم إن
+    الـ callback بيدينا الرقم والـ best penalty من غير parsing للنص.
+
+--- قبل (signature) ---
+def run_genetic_algorithm(
+    days, shifts, initial_population, max_generations=100,
+    mutations_per_child=2
+):
+
+--- بعد ---
+def run_genetic_algorithm(
+    days, shifts, initial_population, max_generations=100,
+    mutations_per_child=2, constraints=None, progress_callback=None
+):
+
+--- قبل (أمثلة على الاستدعاءات) ---
+fitness_scores.append(calculate_fitness(individual))
+...
+best_penalty = min(
+    calculate_fitness(individual)
+    for individual in population
+)
+
+print(
+    "GA Generation:", generation + 1,
+    "Best Penalty:", best_penalty
+)
+
+best_individual = min(
+    population,
+    key=calculate_fitness
+)
+
+best_fitness = calculate_fitness(best_individual)
+
+best_hard, best_soft = calculate_penalties(best_individual)
+
+--- بعد ---
+fitness_scores.append(calculate_fitness(individual, constraints))
+...
+best_penalty = min(
+    calculate_fitness(individual, constraints)
+    for individual in population
+)
+
+if progress_callback is not None:
+    progress_callback(generation + 1, max_generations, best_penalty)
+
+best_individual = min(
+    population,
+    key=lambda ind: calculate_fitness(ind, constraints)
+)
+
+best_fitness = calculate_fitness(best_individual, constraints)
+
+best_hard, best_soft = calculate_penalties(best_individual, constraints)
+
+ملاحظة مهمة: min(population, key=calculate_fitness) اتغيرت لـ lambda
+لأن calculate_fitness بقى ليها باراميتر تاني (constraints) فمش هينفع
+نبعته كـ key مباشرة.
+
+================================================================================
+4) src/memetic_algorithm/memetic_algorithm.py
+================================================================================
+
+نفس منطق GA بالظبط — نفس التعديلات:
+
+--- قبل (signature) ---
+def run_memetic_algorithm(
+    days, shifts, initial_population, max_generations=100
+):
+
+--- بعد ---
+def run_memetic_algorithm(
+    days, shifts, initial_population, max_generations=100,
+    constraints=None, progress_callback=None
+):
+
+--- قبل (local search calls) ---
+child1 = local_search(child1, shifts)
+child2 = local_search(child2, shifts)
+
+--- بعد ---
+child1 = local_search(child1, shifts, constraints=constraints)
+child2 = local_search(child2, shifts, constraints=constraints)
+
+وباقي الملف: نفس استبدال calculate_fitness(individual) →
+calculate_fitness(individual, constraints)، ونفس استبدال print بـ
+progress_callback، ونفس إصلاح key=calculate_fitness → lambda.
+
+================================================================================
+5) src/memetic_algorithm/local_search.py
+================================================================================
+
+السبب: local_search بيحسب penalties على الـ candidate — لازم ياخد
+constraints ويمررها لـ calculate_penalties عشان يشتغل على أي dataset.
+
+--- قبل ---
+def local_search(individual, shifts, max_attempts=10):
+
+    best_individual = copy.deepcopy(individual)
+
+    best_hard, best_soft = calculate_penalties(best_individual)
+
+--- بعد ---
+def local_search(individual, shifts, max_attempts=10, constraints=None):
+
+    best_individual = copy.deepcopy(individual)
+
+    best_hard, best_soft = calculate_penalties(best_individual, constraints)
+
+--- قبل ---
+candidate_hard, candidate_soft = calculate_penalties(candidate)
+
+--- بعد ---
+candidate_hard, candidate_soft = calculate_penalties(candidate, constraints)
+
+================================================================================
+6) src/backtracking/backtracking_algorithm.py
+================================================================================
+
+السبب:
+  - تمرير constraints للـ fitness calls النهائية.
+  - إضافة progress_callback عشان الـ GUI يعرف إن البحث شغال (BT
+    مفيهاش generations — بتبحث في شجرة possibilities ضخمة وممكن
+    تخلص في ثانية أو متخلصش أبداً).
+
+--- قبل (signature) ---
+    nurse_min_minutes=None,
+    nurse_max_minutes=None,
+):
+
+--- بعد ---
+    nurse_min_minutes=None,
+    nurse_max_minutes=None,
+    constraints=None,
+    progress_callback=None,
+):
+
+--- قبل (أول سطر جوه assign_day) ---
+    def assign_day(day):
+        if day == days:
+            return True
+
+--- بعد ---
+    nodes_visited = 0
+
+    def assign_day(day):
+        nonlocal nodes_visited
+        if day == days:
+            return True
+
+        if progress_callback is not None:
+            progress_callback(day, nodes_visited)
+
+يعني كل ما يدخل يوم جديد في البحث، ينادي الـ callback باليوم
+الحالي وعدد الـ nodes اللي اتزار.
+
+--- قبل (أول سطر جوه assign_slot) ---
+        def assign_slot(slot_index):
+            if slot_index == len(slots):
+
+--- بعد ---
+        def assign_slot(slot_index):
+            nonlocal nodes_visited
+            nodes_visited += 1
+            if (
+                progress_callback is not None
+                and nodes_visited % 50000 == 0
+            ):
+                progress_callback(day, nodes_visited)
+
+            if slot_index == len(slots):
+
+ليه كل 50000 node بالظبط؟ عشان مناديش الـ callback ملايين المرات —
+كل استدعاء callback في Streamlit بيبعت update للمتصفح، فده هيخنق
+الـ UI. كده كفاية update كل شوية والـ GUI يقدر يعمل throttle كمان.
+
+--- قبل (النهاية) ---
+    best_fitness = calculate_fitness(schedule)
+    best_hard, best_soft = calculate_penalties(schedule)
+
+--- بعد ---
+    best_fitness = calculate_fitness(schedule, constraints)
+    best_hard, best_soft = calculate_penalties(schedule, constraints)
+
+================================================================================
+7) README.md
+================================================================================
+
+السبب: توثيق طريقة تشغيل الـ GUI للـ team.
+
+--- بعد (إضافة في الآخر) ---
+## GUI (Streamlit)
+
+A web interface is included at the project root:
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+It lets you view the instance, choose which algorithms to run (GA / Memetic / Backtracking), tune parameters (population size, generations, seed), and inspect the resulting schedules, penalties, and workload charts. You can also upload a custom instance `.txt` file in the same format as `Dataset/Instance3.txt`.
+
+================================================================================
+8) app.py (ملف جديد — مش تعديل)
+================================================================================
+
+الواجهة كلها. النقاط المهمة:
+
+- sys.path.insert(0, src/) لأن الـ imports جوا src flat
+  (from shared.fitness import ...) يعني لازم src يبقى على الـ path.
+- Dataset selector: built-in أو upload ملف .txt → بيتحول لـ temp file
+  وبيتمرر لـ load_constraints(path) → ناتجها tuple بيتخزن في
+  session_state.dataset ويتفك فوق  في كل الدوال.
+- Sidebar: checkboxes للخوارزميات + parameters (population, generations,
+  mutations, seed) → random.seed(seed) قبل التشغيل.
+- التشغيل: زرار Run → لوب على الخوارزميات المختارة، كل واحدة بتاخد
+  copy.deepcopy(initial_population) عشان متأثرش ببعض.
+- Progress: callback بيتحول لـ st.progress() + status.caption()،
+  مع throttle 0.2 ثانية عشان متبعتش updates كتير.
+- stdout بتاع الخوارزميات (print statements) بيتعمله redirect لـ
+  io.StringIO() عشان ميدخلش الـ Streamlit UI.
+- النتائج بتتخزن في session_state.results عشان تفضل بعد الـ rerun.
+- العرض: metrics table + schedule dataframe ملون (D أزرق، N كحلي،
+  O برتقالي، OFF رمادي) + workload bar chart + CSV download.
+
+================================================================================
+9) requirements.txt (ملف جديد)
+================================================================================
+
+streamlit>=1.40
+pandas>=2.0
+
+================================================================================
+ backward compatibility
+================================================================================
+
+كل الباراميترز الجديدة (constraints, progress_callback, path) ليها
+default = None، فالـ calls القديمة في src/main.py شغالة 100% زي ما هي
+من غير أي تعديل في main.py نفسه.
