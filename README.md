@@ -1,38 +1,41 @@
-# Hospital-Nurse-Rostering-Optimization-Algorithms
-this repo for our ai project
+# Hospital Nurse Rostering – Optimization Algorithms
 
+An AI project that solves the Hospital Nurse Rostering Problem using Genetic Algorithm, Memetic Algorithm, and Backtracking.
 
-
-note for the team i modified the letters of the shifts in the dataset from E D L to D N O dueto the reqs
-
-95% of the project was done
+**Note:** Shift labels in the dataset were changed from `E, D, L` to `D, N, O` to meet the project requirements.
 
 ## Project Structure
 
-- `Dataset/`: input nurse-rostering instance.
-- `src/shared/`: modules shared by Genetic Algorithm, Memetic Algorithm, and Backtracking (where applicable).
-- `src/genetic_algorithm/`: Genetic Algorithm execution.
-- `src/memetic_algorithm/`: Memetic Algorithm and local search.
+- `Dataset/`: Input nurse-rostering instances.
+- `src/shared/`: Shared modules.
+- `src/genetic_algorithm/`: Genetic Algorithm.
+- `src/memetic_algorithm/`: Memetic Algorithm and Local Search.
 - `src/backtracking/`: Backtracking algorithm.
-- `src/main.py`: runs and compares the algorithms.
+- `src/main.py`: Runs and compares the algorithms.
+- `app.py`: Streamlit GUI.
 
-## Run
+## How to Run
 
-From the project root:
+Run the algorithms:
 
 ```bash
 python src/main.py
 ```
 
-The dataset path is resolved relative to the project files, so the command works regardless of the current working directory.
-
-## GUI (Streamlit)
-
-A web interface is included at the project root:
+Run the GUI:
 
 ```bash
 pip install -r requirements.txt
 streamlit run app.py
 ```
 
-It lets you view the instance, choose which algorithms to run (GA / Memetic / Backtracking), tune parameters (population size, generations, seed), and inspect the resulting schedules, penalties, and workload charts. You can also upload a custom instance `.txt` file in the same format as `Dataset/Instance3.txt`.
+## GUI Features
+
+- Select algorithms to run.
+- Configure algorithm parameters.
+- View schedules and penalty scores.
+- Compare workloads using charts.
+- Upload custom `.txt` instances.
+
+---
+**Project Status:** Approximately 95% completed.
