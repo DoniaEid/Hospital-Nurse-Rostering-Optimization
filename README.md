@@ -25,3 +25,14 @@ python src/main.py
 ```
 
 The dataset path is resolved relative to the project files, so the command works regardless of the current working directory.
+
+## GUI (Streamlit)
+
+A web interface is included at the project root:
+
+```bash
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+It lets you view the instance, choose which algorithms to run (GA / Memetic / Backtracking), tune parameters (population size, generations, seed), and inspect the resulting schedules, penalties, and workload charts. You can also upload a custom instance `.txt` file in the same format as `Dataset/Instance3.txt`.

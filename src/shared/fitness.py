@@ -14,13 +14,42 @@ from shared.instance import load_constraints
     nurse_max_minutes
 ) = load_constraints()
 
+DEFAULT_CONSTRAINTS = (
+    days,
+    shifts,
+    nurses,
+    coverage,
+    shift_on_requests,
+    shift_off_requests,
+    shift_durations,
+    forbidden_shifts,
+    nurse_min_minutes,
+    nurse_max_minutes
+)
+
 
 HARD_PENALTY = 100
 NIGHT_PENALTY = 10
 WORKLOAD_WEIGHT = 1
 
 
-def calculate_penalties(individual):
+def calculate_penalties(individual, constraints=None):
+
+    if constraints is None:
+        constraints = DEFAULT_CONSTRAINTS
+
+    (
+        days,
+        shifts,
+        nurses,
+        coverage,
+        shift_on_requests,
+        shift_off_requests,
+        shift_durations,
+        forbidden_shifts,
+        nurse_min_minutes,
+        nurse_max_minutes
+    ) = constraints
 
     hard_penalty = 0
     soft_penalty = 0
@@ -137,8 +166,8 @@ def calculate_penalties(individual):
 
 
 # Calculate Fitness
-def calculate_fitness(individual):
+def calculate_fitness(individual, constraints=None):
 
-    hard_penalty, soft_penalty = calculate_penalties(individual)
+    hard_penalty, soft_penalty = calculate_penalties(individual, constraints)
 
     return hard_penalty + soft_penalty

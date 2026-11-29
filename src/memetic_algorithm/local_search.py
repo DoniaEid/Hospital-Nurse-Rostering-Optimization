@@ -4,11 +4,11 @@ import copy
 
 from shared.fitness import calculate_penalties
 
-def local_search(individual, shifts, max_attempts=10):
+def local_search(individual, shifts, max_attempts=10, constraints=None):
 
     best_individual = copy.deepcopy(individual)
 
-    best_hard, best_soft = calculate_penalties(best_individual)
+    best_hard, best_soft = calculate_penalties(best_individual, constraints)
 
     for attempt in range(max_attempts):
 
@@ -77,7 +77,7 @@ def local_search(individual, shifts, max_attempts=10):
             )
 
         # Calculate candidate penalties
-        candidate_hard, candidate_soft = calculate_penalties(candidate)
+        candidate_hard, candidate_soft = calculate_penalties(candidate, constraints)
 
         # Accept only if the candidate is better
         if (

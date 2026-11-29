@@ -7,7 +7,7 @@ from shared.survivor_selection import select_survivors
 
 def run_genetic_algorithm(
     days, shifts, initial_population, max_generations=100,
-    mutations_per_child=2
+    mutations_per_child=2, constraints=None, progress_callback=None
 ):
 
     population = initial_population
@@ -18,7 +18,7 @@ def run_genetic_algorithm(
         fitness_scores = []
 
         for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+            fitness_scores.append(calculate_fitness(individual, constraints))
 
         new_population = []
 
@@ -46,7 +46,7 @@ def run_genetic_algorithm(
         fitness_scores = []
 
         for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+            fitness_scores.append(calculate_fitness(individual, constraints))
 
         # Select survivors
         population = select_survivors(
@@ -56,23 +56,21 @@ def run_genetic_algorithm(
         )
 
         best_penalty = min(
-            calculate_fitness(individual)
+            calculate_fitness(individual, constraints)
             for individual in population
         )
 
-        print(
-            "GA Generation:", generation + 1,
-            "Best Penalty:", best_penalty
-        )
+        if progress_callback is not None:
+            progress_callback(generation + 1, max_generations, best_penalty)
 
     # Find best individual
     best_individual = min(
         population,
-        key=calculate_fitness
+        key=lambda ind: calculate_fitness(ind, constraints)
     )
 
-    best_fitness = calculate_fitness(best_individual)
+    best_fitness = calculate_fitness(best_individual, constraints)
 
-    best_hard, best_soft = calculate_penalties(best_individual)
+    best_hard, best_soft = calculate_penalties(best_individual, constraints)
 
     return best_fitness, best_hard, best_soft, best_individual
