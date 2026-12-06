@@ -12,6 +12,8 @@ def run_genetic_algorithm(
 
     population = initial_population
     population_size = len(population)
+    best_individual = None
+    best_fitness = float("inf")
 
     for generation in range(max_generations):
 
@@ -19,6 +21,15 @@ def run_genetic_algorithm(
 
         for individual in population:
             fitness_scores.append(calculate_fitness(individual, constraints))
+
+        # Save the best individual
+        current_best_index = fitness_scores.index(min(fitness_scores))
+        current_best = population[current_best_index]
+        current_fitness = fitness_scores[current_best_index]
+
+        if current_fitness < best_fitness:
+            best_fitness = current_fitness
+            best_individual = [row[:] for row in current_best]
 
         new_population = []
 
@@ -30,8 +41,8 @@ def run_genetic_algorithm(
 
             child1, child2 = crossover(parent1, parent2)
 
-            # More than one mutation per child -> better exploration
-            for _ in range(mutations_per_child):
+           
+            for i in range(mutations_per_child):
                 mutate(child1, shifts)
                 mutate(child2, shifts)
 
@@ -42,6 +53,9 @@ def run_genetic_algorithm(
 
         # Combine old and new populations
         population = population + new_population
+
+        # Keep the best individual (Elitism)
+        population.append([row[:] for row in best_individual])
 
         fitness_scores = []
 
@@ -55,21 +69,8 @@ def run_genetic_algorithm(
             population_size
         )
 
-        best_penalty = min(
-            calculate_fitness(individual, constraints)
-            for individual in population
-        )
-
         if progress_callback is not None:
-            progress_callback(generation + 1, max_generations, best_penalty)
-
-    # Find best individual
-    best_individual = min(
-        population,
-        key=lambda ind: calculate_fitness(ind, constraints)
-    )
-
-    best_fitness = calculate_fitness(best_individual, constraints)
+            progress_callback(generation + 1, max_generations, best_fitness)
 
     best_hard, best_soft = calculate_penalties(best_individual, constraints)
 
