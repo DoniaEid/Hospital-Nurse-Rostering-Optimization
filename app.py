@@ -45,6 +45,7 @@ generations = st.sidebar.number_input(
 mutations = st.sidebar.number_input(
     "Mutations per child", min_value=1, max_value=10, value=2
 )
+show_details = st.sidebar.checkbox("Show detailed GA approach analysis", value=True)
 
 
 def show_schedule(schedule):
@@ -98,6 +99,20 @@ with instance_tab:
         ).fillna(0).astype(int)
         coverage_table.index = [f"Day {day}" for day in coverage_table.index]
         st.dataframe(coverage_table, use_container_width=True)
+        st.caption("Detailed coverage requirements and penalty weights")
+        st.dataframe(
+            pd.DataFrame(coverage, columns=[
+                "Day", "Shift", "Required", "Under weight", "Over weight"
+            ]),
+            hide_index=True, use_container_width=True
+        )
+
+    st.subheader("Forbidden Shift Sequences")
+    forbidden_rows = [
+        {"After shift": shift, "Forbidden next shifts": ", ".join(values) if values else "-"}
+        for shift, values in forbidden_shifts.items()
+    ]
+    st.dataframe(pd.DataFrame(forbidden_rows), hide_index=True, use_container_width=True)
 
     st.subheader("Shift-On Requests")
     if shift_on_requests:
@@ -144,6 +159,7 @@ with run_tab:
                 progress = st.progress(0.0)
                 status = st.empty()
                 fitness_history = []
+                approach_stats = {}
 
                 def callback(*values):
                     if algorithm in ("GA", "MA"):
@@ -166,6 +182,7 @@ with run_tab:
                                 mutations_per_child=int(mutations),
                                 constraints=constraints,
                                 progress_callback=callback,
+                                approach_stats=approach_stats,
                             )
                         elif algorithm == "MA":
                             answer = run_memetic_algorithm(
@@ -191,6 +208,7 @@ with run_tab:
                         "soft": soft,
                         "schedule": schedule,
                         "fitness_history": fitness_history,
+                        "approach_stats": approach_stats,
                     }
                     progress.progress(1.0)
                     status.success("Finished")
@@ -213,13 +231,48 @@ with run_tab:
             col2.metric("Hard violations", round(result["hard"], 2))
             col3.metric("Soft violations", round(result["soft"], 2))
 
-            if name == "GA" and result["fitness_history"]:
-                st.subheader("Fitness per Generation")
+            if name in ("GA", "MA") and result["fitness_history"]:
+                st.subheader(f"{name} Fitness per Generation")
                 fitness_df = pd.DataFrame({
                     "Generation": range(1, len(result["fitness_history"]) + 1),
                     "Fitness": result["fitness_history"],
                 }).set_index("Generation")
                 st.line_chart(fitness_df)
 
+            if name == "GA" and result.get("approach_stats") and show_details:
+                st.subheader("Best GA Approach for Each Operation")
+                approach_columns = st.columns(4)
+                for column, operation in zip(approach_columns, [
+                    "Parent Selection", "Crossover", "Mutation", "Survivor Selection"
+                ]):
+                    column.metric(operation, result["approach_stats"].get(operation, "N/A"))
+
             show_schedule(result["schedule"])
+            schedule_df = pd.DataFrame(
+                result["schedule"],
+                index=nurses,
+                columns=[f"Day {day + 1}" for day in range(days)]
+            )
+            schedule_df.index.name = "Nurse"
+            st.download_button(
+                f"Download {name} schedule (CSV)",
+                schedule_df.to_csv().encode("utf-8-sig"),
+                file_name=f"{name.lower()}_schedule.csv",
+                mime="text/csv",
+                key=f"download_{name}"
+            )
             st.divider()
+
+        st.header("Algorithm Comparison")
+        comparison = []
+        for name, result in results.items():
+            comparison.append({
+                "Algorithm": name,
+                "Fitness": round(result["fitness"], 2),
+                "Hard Violations": round(result["hard"], 2),
+                "Soft Violations": round(result["soft"], 2),
+            })
+        comparison_df = pd.DataFrame(comparison).sort_values("Fitness")
+        st.dataframe(comparison_df, hide_index=True, use_container_width=True)
+        winner = comparison_df.iloc[0]
+        st.success(f"Best result: {winner['Algorithm']} | Fitness: {winner['Fitness']} | Hard: {winner['Hard Violations']} | Soft: {winner['Soft Violations']}")
