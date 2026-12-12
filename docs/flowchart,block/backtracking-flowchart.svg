@@ -1,4 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="760" height="940" viewBox="0 0 760 940">
+<svg xmlns="http://www.w3.org/2000/svg" width="850" height="1120" viewBox="0 0 850 1120">
 <defs><marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#334155"/></marker></defs>
 <rect width="100%" height="100%" fill="white"/>
-<style>text{font-family:Arial,sans-serif;fill:#172554;font-size:16px;font-weight:600}.small{font-size:13px;font-weight:500}.node{fill:#eff6ff;stroke:#2563eb;stroke-width:2}.decision{fill:#fefce8;stroke:#ca8a04;stroke-width:2}.arrow{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}.label{font-family:Arial,sans-serif;fill:#475569;font-size:13px;font-weight:600}</style><rect class="node" rx="10" x="255" y="35" width="250" height="60"/><text text-anchor="middle" x="380" y="56">Choose next</text><text text-anchor="middle" x="380" y="74">required shift</text><path class="arrow" d="M380,95 L380,155"/><rect class="node" rx="10" x="255" y="155" width="250" height="60"/><text text-anchor="middle" x="380" y="185">Find eligible nurse</text><path class="arrow" d="M380,215 L380,275"/><polygon class="decision" points="380,267 495,305 380,343 265,305"/><text text-anchor="middle" x="380" y="310">Assignment valid?</text><path class="arrow" d="M380,335 L380,395"/><rect class="node" rx="10" x="255" y="395" width="250" height="60"/><text text-anchor="middle" x="380" y="425">Assign and continue</text><path class="arrow" d="M380,455 L380,515"/><polygon class="decision" points="380,507 495,545 380,583 265,545"/><text text-anchor="middle" x="380" y="550">All days assigned?</text><path class="arrow" d="M380,575 L380,635"/><rect class="node" rx="10" x="255" y="635" width="250" height="60"/><text text-anchor="middle" x="380" y="665">Validate hard constraints</text><path class="arrow" d="M255,305 L115,305"/><path class="arrow" d="M115,305 L115,185"/><path class="arrow" d="M115,185 L255,185"/><path class="arrow" d="M255,545 L115,545"/><path class="arrow" d="M115,545 L115,65"/><path class="arrow" d="M115,65 L255,65"/><text class="label" x="145" y="290">No</text><text class="label" x="500" y="290">Yes</text><text class="label" x="145" y="530">No</text><text class="label" x="500" y="530">Yes</text></svg>
+<style>text{font-family:Arial,sans-serif;fill:#172554;font-size:16px;font-weight:600}.small{font-size:13px;font-weight:500}.node{fill:#eff6ff;stroke:#2563eb;stroke-width:2}.decision{fill:#fefce8;stroke:#ca8a04;stroke-width:2}.end{fill:#ecfdf5;stroke:#059669;stroke-width:2}.arrow{stroke:#334155;stroke-width:2;fill:none;marker-end:url(#arrow)}.label{font-family:Arial,sans-serif;fill:#475569;font-size:13px;font-weight:600}</style>
+<rect class="node" rx="10" x="275" y="28" width="300" height="62"/><text text-anchor="middle" x="425" y="54">Load constraints and initialise</text><text class="small" text-anchor="middle" x="425" y="75">empty schedule and shift counters</text>
+<path class="arrow" d="M425,90 L425,130"/>
+<rect class="node" rx="10" x="275" y="130" width="300" height="62"/><text text-anchor="middle" x="425" y="156">Choose most constrained</text><text class="small" text-anchor="middle" x="425" y="177">required coverage slot</text>
+<path class="arrow" d="M425,192 L425,232"/>
+<rect class="node" rx="10" x="275" y="232" width="300" height="62"/><text text-anchor="middle" x="425" y="258">Order eligible nurses by</text><text class="small" text-anchor="middle" x="425" y="279">requests, workload and run length</text>
+<path class="arrow" d="M425,294 L425,334"/>
+<polygon class="decision" points="425,326 555,370 425,414 295,370"/><text text-anchor="middle" x="425" y="375">Hard constraints valid?</text>
+<path class="arrow" d="M425,414 L425,454"/>
+<rect class="node" rx="10" x="275" y="454" width="300" height="62"/><text text-anchor="middle" x="425" y="480">Assign nurse and update</text><text class="small" text-anchor="middle" x="425" y="501">daily use and shift counters</text>
+<path class="arrow" d="M425,516 L425,556"/>
+<polygon class="decision" points="425,548 555,592 425,636 295,592"/><text text-anchor="middle" x="425" y="597">Day complete?</text>
+<path class="arrow" d="M425,636 L425,676"/>
+<polygon class="decision" points="425,668 555,712 425,756 295,712"/><text text-anchor="middle" x="425" y="717">All days complete?</text>
+<path class="arrow" d="M425,756 L425,796"/>
+<rect class="node" rx="10" x="250" y="796" width="350" height="62"/><text text-anchor="middle" x="425" y="822">Same-day swap improvement</text><text class="small" text-anchor="middle" x="425" y="843">keep only zero-hard-violation improvements</text>
+<path class="arrow" d="M425,858 L425,898"/>
+<rect class="end" rx="10" x="275" y="898" width="300" height="62"/><text text-anchor="middle" x="425" y="934">Return best feasible schedule</text>
+<path class="arrow" d="M295,370 L145,370 L145,263 L275,263"/><text class="label" x="175" y="355">No: next nurse</text><text class="label" x="565" y="355">Yes</text>
+<path class="arrow" d="M295,592 L145,592 L145,161 L275,161"/><text class="label" x="165" y="577">No: next slot</text><text class="label" x="565" y="577">Yes</text>
+<path class="arrow" d="M295,712 L95,712 L95,161 L275,161"/><text class="label" x="110" y="697">No: next day</text><text class="label" x="565" y="697">Yes</text>
+</svg>
