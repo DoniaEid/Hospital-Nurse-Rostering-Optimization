@@ -1,7 +1,14 @@
 
-def load_constraints():
+from pathlib import Path
 
-    file = open("../Dataset/Instance3.txt", "r")
+
+def load_constraints(path=None):
+
+    if path is None:
+        dataset_path = Path(__file__).resolve().parents[2] / "Dataset" / "Instance3.txt"
+    else:
+        dataset_path = Path(path)
+    file = open(dataset_path, "r", encoding="utf-8")
 
     days = 0
     shifts = []

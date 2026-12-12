@@ -1,75 +1,83 @@
-from genetic_algorithm.fitness import calculate_fitness, calculate_penalties
-from genetic_algorithm.parent_selection import select_parents
-from genetic_algorithm.crossover import crossover
-from genetic_algorithm.mutation import mutate
-from genetic_algorithm.survivor_selection import select_survivors
+from shared.fitness import calculate_fitness, calculate_penalties
+from shared.parent_selection import select_best_parents as select_parents
+from shared.crossover import best_crossover as crossover
+from shared.mutation import best_mutation as mutate
+from shared.survivor_selection import best_survivors as select_survivors
 
 
 def run_genetic_algorithm(
-    days, shifts, initial_population, max_generations=100
+    days, shifts, initial_population, max_generations=100,
+    mutations_per_child=2, constraints=None, progress_callback=None,
+    approach_stats=None
 ):
-
     population = initial_population
     population_size = len(population)
 
+    best_individual = None
+    best_fitness = float("inf")
+    best_approaches = {}
+
+    def fitness(individual):
+        return calculate_fitness(individual, constraints)
+
     for generation in range(max_generations):
 
-        fitness_scores = []
+        fitness_scores = [fitness(individual) for individual in population]
 
-        for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+        current_index = fitness_scores.index(min(fitness_scores))
+
+        if fitness_scores[current_index] < best_fitness:
+            best_fitness = fitness_scores[current_index]
+            best_individual = [row[:] for row in population[current_index]]
 
         new_population = []
 
         while len(new_population) < population_size:
 
             parent1, parent2 = select_parents(
-                population, fitness_scores
+                population, fitness_scores, fitness, best_approaches
             )
 
-            child1, child2 = crossover(parent1, parent2)
+            child1, child2 = crossover(
+                parent1, parent2, fitness, best_approaches
+            )
 
-            mutate(child1, shifts)
-            mutate(child2, shifts)
+            for _ in range(mutations_per_child):
+                child1 = mutate(child1, shifts, fitness, best_approaches)
+                child2 = mutate(child2, shifts, fitness, best_approaches)
 
-            new_population.append(child1)
-            new_population.append(child2)
+            new_population.extend([child1, child2])
 
         new_population = new_population[:population_size]
 
-        # Combine old and new populations
-        population = population + new_population
+        combined = population + new_population
 
-        fitness_scores = []
+        combined.append([row[:] for row in best_individual])
 
-        for individual in population:
-            fitness_scores.append(calculate_fitness(individual))
+        combined_scores = [fitness(individual) for individual in combined]
 
-        # Select survivors
         population = select_survivors(
-            population,
-            fitness_scores,
-            population_size
+            combined,
+            combined_scores,
+            population_size,
+            fitness,
+            best_approaches
         )
 
-        best_penalty = min(
-            calculate_fitness(individual)
-            for individual in population
-        )
+        generation_best = min(fitness(individual) for individual in population)
 
-        print(
-            "GA Generation:", generation + 1,
-            "Best Penalty:", best_penalty
-        )
+        if generation_best < best_fitness:
+            candidate = min(population, key=fitness)
+            best_individual = [row[:] for row in candidate]
+            best_fitness = generation_best
 
-    # Find best individual
-    best_individual = min(
-        population,
-        key=calculate_fitness
-    )
+        if progress_callback is not None:
+            progress_callback(generation + 1, max_generations, best_fitness)
 
-    best_fitness = calculate_fitness(best_individual)
+    if approach_stats is not None:
+        approach_stats.clear()
+        approach_stats.update(best_approaches)
 
-    best_hard, best_soft = calculate_penalties(best_individual)
+    best_hard, best_soft = calculate_penalties(best_individual, constraints)
 
     return best_fitness, best_hard, best_soft, best_individual
