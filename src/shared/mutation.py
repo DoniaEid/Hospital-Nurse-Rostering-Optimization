@@ -37,24 +37,13 @@ def best_mutation(individual, shifts, fitness_function, best_approaches):
 
     best_result = individual
     best_score = fitness_function(individual)
-    best_name = "N/A"
-
+    
     for name, method in methods:
         candidate = method(copy.deepcopy(individual), shifts)
         score = fitness_function(candidate)
         if score < best_score:
             best_result = candidate
             best_score = score
-            best_name = name
-
-    best_approaches["Mutation"] = best_name
+            best_approaches["Mutation"] = name
     return best_result
 
-
-def mutate(individual, shifts):
-    return best_mutation(
-        individual,
-        shifts,
-        calculate_fitness,
-        {}
-    )

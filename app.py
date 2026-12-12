@@ -26,6 +26,7 @@ constraints = load_constraints()
 (
     days, shifts, nurses, coverage, shift_on_requests, shift_off_requests,
     shift_durations, forbidden_shifts, nurse_min_minutes, nurse_max_minutes,
+    nurse_max_shifts, nurse_rules, days_off,
 ) = constraints
 
 st.caption(f"Instance3 | {len(nurses)} nurses | {days} days")
@@ -45,7 +46,7 @@ generations = st.sidebar.number_input(
 mutations = st.sidebar.number_input(
     "Mutations per child", min_value=1, max_value=10, value=2
 )
-show_details = st.sidebar.checkbox("Show detailed GA approach analysis", value=True)
+show_details = st.sidebar.checkbox("Show GA / MA approach analysis", value=True)
 
 
 def show_schedule(schedule):
@@ -85,6 +86,11 @@ with instance_tab:
                 "Nurse": nurse,
                 "Min minutes": nurse_min_minutes.get(nurse, ""),
                 "Max minutes": nurse_max_minutes.get(nurse, ""),
+                "Max shifts": str(nurse_max_shifts.get(nurse, {})),
+                "Max consecutive": nurse_rules[nurse]["max_consecutive_shifts"],
+                "Min consecutive": nurse_rules[nurse]["min_consecutive_shifts"],
+                "Min days off": nurse_rules[nurse]["min_consecutive_days_off"],
+                "Max weekends": nurse_rules[nurse]["max_weekends"],
             })
         st.dataframe(pd.DataFrame(staff_rows), hide_index=True)
 
@@ -106,6 +112,88 @@ with instance_tab:
             ]),
             hide_index=True, use_container_width=True
         )
+
+    st.subheader("Constraint Guide")
+    st.caption("A quick overview of the rules applied to the nurse schedules.")
+
+    st.markdown("""
+    <style>
+    .constraint-card {
+        border: 1px solid rgba(128, 128, 128, 0.28);
+        border-radius: 12px;
+        padding: 13px 15px;
+        margin-bottom: 10px;
+        background: rgba(128, 128, 128, 0.045);
+        min-height: 112px;
+    }
+    .constraint-title {
+        font-size: 0.98rem;
+        font-weight: 650;
+        margin-bottom: 6px;
+    }
+    .constraint-description {
+        font-size: 0.88rem;
+        line-height: 1.45;
+        opacity: 0.88;
+        margin-bottom: 10px;
+    }
+    .constraint-badge {
+        display: inline-block;
+        border-radius: 20px;
+        padding: 3px 9px;
+        font-size: 0.72rem;
+        font-weight: 650;
+        letter-spacing: 0.2px;
+    }
+    .badge-hard { background: rgba(220, 70, 70, 0.13); color: #d95b5b; }
+    .badge-soft { background: rgba(35, 160, 105, 0.14); color: #26966a; }
+    .badge-built { background: rgba(100, 130, 190, 0.15); color: #6f91c8; }
+    </style>
+    """, unsafe_allow_html=True)
+
+    constraint_guide = [
+        ("1. One shift per nurse per day", "Each nurse has one schedule cell per day, so two shifts cannot be assigned on the same day.", "Built into the schedule format"),
+        ("2. Unavailable shifts", "If a nurse has a maximum of 0 for a shift, that nurse cannot work that shift.", "Hard"),
+        ("3. Fixed days off", "A nurse must stay OFF on every day listed in SECTION_DAYS_OFF.", "Hard"),
+        ("4. Forbidden shift order", "A shift cannot be followed by any shift listed after it in SECTION_SHIFTS. Example: N cannot be followed by D.", "Hard"),
+        ("5. Maximum number of each shift", "A nurse must not exceed the D/N/O count written in their staff contract. A limit of 0 means the nurse cannot work that shift.", "Hard"),
+        ("6. Minimum total minutes", "The nurse should work at least the minimum contract minutes. Missing minutes add a penalty.", "Soft"),
+        ("7. Maximum total minutes", "The nurse should not work more than the maximum contract minutes. Extra minutes add a penalty.", "Soft"),
+        ("8. Maximum consecutive working days", "A nurse should not work more days in a row than the contract allows.", "Soft"),
+        ("9. Minimum consecutive working days", "When a nurse starts a working run, that run should be at least the contract minimum.", "Soft"),
+        ("10. Minimum consecutive days off", "A break between working runs should contain at least the required number of OFF days.", "Soft"),
+        ("11. Maximum working weekends", "A weekend counts as worked if the nurse works Saturday or Sunday. The number should not exceed the contract limit.", "Soft"),
+        ("12. Shift-on requests", "The nurse is asked to work a specific shift on a specific day. Missing the request adds its dataset weight.", "Soft"),
+        ("13. Shift-off requests", "The nurse is asked not to work a specific shift on a specific day. Assigning it adds its dataset weight.", "Soft"),
+        ("14. Coverage requirement", "Each day and shift has a required number of nurses. Understaffing and overstaffing use their separate dataset weights.", "Soft"),
+    ]
+
+    guide_columns = st.columns(2)
+    for index, (title, explanation, kind) in enumerate(constraint_guide):
+        badge_class = "badge-hard" if kind == "Hard" else "badge-soft" if kind == "Soft" else "badge-built"
+        badge_label = "HARD CONSTRAINT" if kind == "Hard" else "SOFT CONSTRAINT" if kind == "Soft" else "BUILT-IN RULE"
+        with guide_columns[index % 2]:
+            st.markdown(
+                f'<div class="constraint-card">'
+                f'<div class="constraint-title">{title}</div>'
+                f'<div class="constraint-description">{explanation}</div>'
+                f'<span class="constraint-badge {badge_class}">{badge_label}</span>'
+                f'</div>',
+                unsafe_allow_html=True,
+            )
+
+    st.markdown(
+        "<div class='constraint-card'><div class='constraint-title'>Penalty Scoring</div>"
+        "<div class='constraint-description'>Each hard violation adds <b>100 points</b>, and each soft penalty uses <b>1 point</b>. "
+        "The final fitness is the direct sum of hard and soft penalties. "
+        "Coverage and request penalties use their configured dataset weights.</div>"
+        "</div>",
+        unsafe_allow_html=True,
+    )
+
+    st.subheader("Fixed Days Off")
+    days_off_rows = [{"Nurse": nurse, "Days Off": ", ".join(str(day) for day in sorted(days_off.get(nurse, set()))) or "-"} for nurse in nurses]
+    st.dataframe(pd.DataFrame(days_off_rows), hide_index=True, use_container_width=True)
 
     st.subheader("Forbidden Shift Sequences")
     forbidden_rows = [
@@ -190,6 +278,7 @@ with run_tab:
                                 max_generations=int(generations),
                                 constraints=constraints,
                                 progress_callback=callback,
+                                approach_stats=approach_stats,
                             )
                         else:
                             answer = run_backtracking(
@@ -237,15 +326,23 @@ with run_tab:
                     "Generation": range(1, len(result["fitness_history"]) + 1),
                     "Fitness": result["fitness_history"],
                 }).set_index("Generation")
-                st.line_chart(fitness_df)
+                st.line_chart(fitness_df, use_container_width=True)
 
-            if name == "GA" and result.get("approach_stats") and show_details:
-                st.subheader("Best GA Approach for Each Operation")
-                approach_columns = st.columns(4)
-                for column, operation in zip(approach_columns, [
+            if name in ("GA", "MA") and result.get("approach_stats") and show_details:
+                st.subheader(f"Best {name} Approach for Each Operation")
+                operations = [
                     "Parent Selection", "Crossover", "Mutation", "Survivor Selection"
-                ]):
-                    column.metric(operation, result["approach_stats"].get(operation, "N/A"))
+                ]
+                available = [
+                    (operation, result["approach_stats"].get(operation))
+                    for operation in operations
+                    if result["approach_stats"].get(operation)
+                    and result["approach_stats"].get(operation) != "N/A"
+                ]
+                if available:
+                    approach_columns = st.columns(len(available))
+                    for column, (operation, method) in zip(approach_columns, available):
+                        column.metric(operation, method)
 
             show_schedule(result["schedule"])
             schedule_df = pd.DataFrame(
@@ -274,5 +371,16 @@ with run_tab:
             })
         comparison_df = pd.DataFrame(comparison).sort_values("Fitness")
         st.dataframe(comparison_df, hide_index=True, use_container_width=True)
+
+        st.subheader("Fitness Comparison")
+        fitness_chart = comparison_df.set_index("Algorithm")[["Fitness"]]
+        st.bar_chart(fitness_chart, use_container_width=True)
+
+        st.subheader("Hard vs Soft Violations")
+        penalties_chart = comparison_df.set_index("Algorithm")[[
+            "Hard Violations", "Soft Violations"
+        ]]
+        st.bar_chart(penalties_chart, use_container_width=True)
+
         winner = comparison_df.iloc[0]
         st.success(f"Best result: {winner['Algorithm']} | Fitness: {winner['Fitness']} | Hard: {winner['Hard Violations']} | Soft: {winner['Soft Violations']}")

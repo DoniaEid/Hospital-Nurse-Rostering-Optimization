@@ -1,36 +1,9 @@
-
 from shared.instance import load_constraints
 
-(
-    days,
-    shifts,
-    nurses,
-    coverage,
-    shift_on_requests,
-    shift_off_requests,
-    shift_durations,
-    forbidden_shifts,
-    nurse_min_minutes,
-    nurse_max_minutes
-) = load_constraints()
-
-DEFAULT_CONSTRAINTS = (
-    days,
-    shifts,
-    nurses,
-    coverage,
-    shift_on_requests,
-    shift_off_requests,
-    shift_durations,
-    forbidden_shifts,
-    nurse_min_minutes,
-    nurse_max_minutes
-)
-
+DEFAULT_CONSTRAINTS = load_constraints()
 
 HARD_PENALTY = 100
-NIGHT_PENALTY = 10
-WORKLOAD_WEIGHT = 1
+SOFT_PENALTY = 1
 
 
 def calculate_penalties(individual, constraints=None):
@@ -39,129 +12,166 @@ def calculate_penalties(individual, constraints=None):
         constraints = DEFAULT_CONSTRAINTS
 
     (
-        days,
-        shifts,
-        nurses,
-        coverage,
-        shift_on_requests,
-        shift_off_requests,
-        shift_durations,
-        forbidden_shifts,
-        nurse_min_minutes,
-        nurse_max_minutes
+        days, shifts, nurses, coverage, shift_on_requests, shift_off_requests,
+        shift_durations, forbidden_shifts, nurse_min_minutes, nurse_max_minutes,
+        max_shifts, nurse_rules, days_off
     ) = constraints
 
     hard_penalty = 0
     soft_penalty = 0
 
-    # 1. Minimum Staffing Coverage (Hard)
-    for requirement in coverage:
+    nurse_index = {nurse: i for i, nurse in enumerate(nurses)}
 
-        day = requirement[0]
-        shift = requirement[1]
-        required = requirement[2]
+    # ==========================================
+    # HARD CONSTRAINTS
+    # ==========================================
 
-        assigned = 0
+    for i, nurse in enumerate(nurses):
 
-        for schedule in individual:
-            if schedule[day] == shift:
-                assigned += 1
+        schedule = individual[i]
 
-        if assigned < required:
-            hard_penalty += (required - assigned) * HARD_PENALTY
+        # 1. Fixed Days Off and Shift Eligibility
+        for day, shift in enumerate(schedule):
 
-
-    # 2. Forbidden Shift Order (Hard)
-    for schedule in individual:
-
-        for day in range(len(schedule) - 1):
-
-            current_shift = schedule[day]
-            next_shift = schedule[day + 1]
-
-            if next_shift in forbidden_shifts.get(current_shift, []):
+            if day in days_off.get(nurse, set()) and shift != "OFF":
                 hard_penalty += HARD_PENALTY
 
+            if shift != "OFF" and max_shifts[nurse].get(shift, 0) == 0:
+                hard_penalty += HARD_PENALTY
 
-    # 3. Nurse Shift Preferences (Soft)
-    for request in shift_on_requests:
+        # 2. Forbidden Shift Sequences
+        for current, following in zip(schedule, schedule[1:]):
 
-        nurse_name = request[0]
-        day = request[1]
-        requested_shift = request[2]
-        weight = request[3]
+            if following in forbidden_shifts.get(current, []):
+                hard_penalty += HARD_PENALTY
 
-        nurse_index = nurses.index(nurse_name)
+        # 3. Maximum Number of Each Shift
+        for shift, limit in max_shifts[nurse].items():
 
-        if individual[nurse_index][day] != requested_shift:
+            extra_shifts = max(0, schedule.count(shift) - limit)
+            hard_penalty += extra_shifts * HARD_PENALTY
+
+    # ==========================================
+    # SOFT CONSTRAINTS
+    # ==========================================
+
+    # 4. Coverage Requirements
+    for day, shift, required, under_weight, over_weight in coverage:
+
+        assigned = sum(row[day] == shift for row in individual)
+
+        if assigned < required:
+            soft_penalty += (required - assigned) * under_weight
+        else:
+            soft_penalty += (assigned - required) * over_weight
+
+    # 5. Shift-On Requests
+    for nurse, day, shift, weight in shift_on_requests:
+
+        if individual[nurse_index[nurse]][day] != shift:
             soft_penalty += weight
 
+    # 6. Shift-Off Requests
+    for nurse, day, shift, weight in shift_off_requests:
 
-    for request in shift_off_requests:
-
-        nurse_name = request[0]
-        day = request[1]
-        requested_shift = request[2]
-        weight = request[3]
-
-        nurse_index = nurses.index(nurse_name)
-
-        if individual[nurse_index][day] == requested_shift:
+        if individual[nurse_index[nurse]][day] == shift:
             soft_penalty += weight
 
+    # ==========================================
+    # 7. NURSE CONTRACT RULES
+    # ==========================================
 
-    # 4. Minimize Consecutive Night Shifts (Soft)
-    for schedule in individual:
+    for i, nurse in enumerate(nurses):
 
-        consecutive_nights = 0
+        schedule = individual[i]
+        rules = nurse_rules[nurse]
 
-        for shift in schedule:
+        worked = [shift != "OFF" for shift in schedule]
 
-            if shift == "N":
-                consecutive_nights += 1
-
-                if consecutive_nights > 1:
-                    soft_penalty += NIGHT_PENALTY
-
-            else:
-                consecutive_nights = 0
-
-
-    # 5. Workload Fairness (Soft)
-    workloads = {}
-
-    for i in range(len(nurses)):
-
-        total_minutes = 0
-
-        for shift in individual[i]:
-
-            if shift != "OFF":
-                total_minutes += shift_durations[shift]
-
-        contract = (
-            nurse_min_minutes[nurses[i]],
-            nurse_max_minutes[nurses[i]]
+        # 7.1 Minimum and Maximum Working Minutes
+        total_minutes = sum(
+            shift_durations[shift] for shift in schedule if shift != "OFF"
         )
 
-        if contract not in workloads:
-            workloads[contract] = []
+        if total_minutes < nurse_min_minutes[nurse]:
+            soft_penalty += (
+                (nurse_min_minutes[nurse] - total_minutes) / 60
+                * SOFT_PENALTY
+            )
 
-        workloads[contract].append(total_minutes)
+        if total_minutes > nurse_max_minutes[nurse]:
+            soft_penalty += (
+                (total_minutes - nurse_max_minutes[nurse]) / 60
+                * SOFT_PENALTY
+            )
 
+        # 7.2 Maximum and Minimum Consecutive Working Days
+        current = 0
 
-    for group in workloads.values():
+        for is_working in worked:
 
-        average = sum(group) / len(group)
+            if is_working:
+                current += 1
+            else:
+                if current > rules["max_consecutive_shifts"]:
+                    soft_penalty += (
+                        (current - rules["max_consecutive_shifts"])
+                        * SOFT_PENALTY
+                    )
 
-        for workload in group:
+                if 0 < current < rules["min_consecutive_shifts"]:
+                    soft_penalty += (
+                        (rules["min_consecutive_shifts"] - current)
+                        * SOFT_PENALTY
+                    )
 
-            difference_in_hours = abs(workload - average) / 60
+                current = 0
 
-            soft_penalty += difference_in_hours * WORKLOAD_WEIGHT
+        if current > rules["max_consecutive_shifts"]:
+            soft_penalty += (
+                (current - rules["max_consecutive_shifts"])
+                * SOFT_PENALTY
+            )
 
+        if 0 < current < rules["min_consecutive_shifts"]:
+            soft_penalty += (
+                (rules["min_consecutive_shifts"] - current)
+                * SOFT_PENALTY
+            )
 
-    # Return both penalties
+        # 7.3 Minimum Consecutive Days Off
+        current = 0
+
+        for is_working in worked:
+
+            if not is_working:
+                current += 1
+            else:
+                if 0 < current < rules["min_consecutive_days_off"]:
+                    soft_penalty += (
+                        (rules["min_consecutive_days_off"] - current)
+                        * SOFT_PENALTY
+                    )
+
+                current = 0
+
+        if 0 < current < rules["min_consecutive_days_off"]:
+            soft_penalty += (
+                (rules["min_consecutive_days_off"] - current)
+                * SOFT_PENALTY
+            )
+
+        # 7.4 Maximum Working Weekends
+        weekends_worked = sum(
+            worked[saturday] or
+            (saturday + 1 < days and worked[saturday + 1])
+            for saturday in range(5, days, 7)
+        )
+
+        extra_weekends = max(0, weekends_worked - rules["max_weekends"])
+
+        soft_penalty += extra_weekends * SOFT_PENALTY
+
     return hard_penalty, soft_penalty
 
 

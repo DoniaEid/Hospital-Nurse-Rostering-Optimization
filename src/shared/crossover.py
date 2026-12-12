@@ -60,12 +60,3 @@ def best_crossover(parent1, parent2, fitness_function, best_approaches):
 
     best_approaches["Crossover"] = best_name
     return best_children
-
-
-def crossover(parent1, parent2):
-    return best_crossover(
-        parent1,
-        parent2,
-        calculate_fitness,
-        {}
-    )

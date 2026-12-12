@@ -34,13 +34,3 @@ def best_survivors(population, fitness_scores, population_size, fitness_function
 
     best_approaches["Survivor Selection"] = best_name
     return best_result
-
-
-def select_survivors(population, fitness_scores, population_size):
-    return best_survivors(
-        population,
-        fitness_scores,
-        population_size,
-        lambda individual: fitness_scores[population.index(individual)],
-        {}
-    )

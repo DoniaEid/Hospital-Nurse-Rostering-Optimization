@@ -42,12 +42,3 @@ def select_best_parents(population, fitness_scores, fitness_function, best_appro
 
     best_approaches["Parent Selection"] = best_name
     return best_parents
-
-
-def select_parents(population, fitness_scores):
-    return select_best_parents(
-        population,
-        fitness_scores,
-        lambda individual: fitness_scores[population.index(individual)],
-        {}
-    )
