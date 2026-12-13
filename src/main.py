@@ -58,12 +58,6 @@ bt_fitness, bt_hard, bt_soft, bt_best = run_bt(
     shifts,
     nurses,
     coverage,
-    shift_on_requests,
-    shift_off_requests,
-    shift_durations,
-    forbidden_shifts,
-    nurse_min_minutes,
-    nurse_max_minutes,
     constraints=load_constraints()
 )
 

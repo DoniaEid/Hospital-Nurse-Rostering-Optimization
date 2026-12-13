@@ -283,9 +283,6 @@ with run_tab:
                         else:
                             answer = run_backtracking(
                                 days, shifts, nurses, coverage,
-                                shift_on_requests, shift_off_requests,
-                                shift_durations, forbidden_shifts,
-                                nurse_min_minutes, nurse_max_minutes,
                                 constraints=constraints,
                                 progress_callback=callback,
                             )
