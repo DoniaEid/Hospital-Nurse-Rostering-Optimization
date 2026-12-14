@@ -36,8 +36,8 @@ def calculate_penalties(individual, constraints=None):
             if day in days_off.get(nurse, set()) and shift != "OFF":
                 hard_penalty += HARD_PENALTY
 
-            if shift != "OFF" and max_shifts[nurse].get(shift, 0) == 0:
-                hard_penalty += HARD_PENALTY
+            #if shift != "OFF" and max_shifts[nurse].get(shift, 0) == 0:
+                #hard_penalty += HARD_PENALTY
 
         # 2. Forbidden Shift Sequences
         for current, following in zip(schedule, schedule[1:]):
@@ -46,8 +46,8 @@ def calculate_penalties(individual, constraints=None):
                 hard_penalty += HARD_PENALTY
 
         # 3. Maximum Number of Each Shift
-        for shift, limit in max_shifts[nurse].items():
-
+        for shift in shifts:
+            limit = max_shifts[nurse].get(shift, 0)
             extra_shifts = max(0, schedule.count(shift) - limit)
             hard_penalty += extra_shifts * HARD_PENALTY
 
@@ -60,8 +60,11 @@ def calculate_penalties(individual, constraints=None):
 
         assigned = sum(row[day] == shift for row in individual)
 
+        # hard penalty for under coverage
         if assigned < required:
             hard_penalty += (required - assigned) * under_weight
+        
+        # soft penalty for over coverage
         else:
             soft_penalty += (assigned - required) * over_weight
 
@@ -175,9 +178,42 @@ def calculate_penalties(individual, constraints=None):
     return hard_penalty, soft_penalty
 
 
-# Calculate Fitness
+# ==========================================
+# Lexicographic fitness  (hard first, then soft)
+# ==========================================
+#
+# A schedule is NOT scored with a single summed number.  Its fitness is the
+# pair (hard_penalty, soft_penalty).  Python compares tuples left to right, so
+# for any two schedules a and b:
+#
+#   1. the one with the smaller hard penalty is better;
+#   2. if the hard penalties are equal, the one with the smaller soft
+#      penalty is better;
+#   3. if both are equal, the two schedules are tied.
+#
+# Because of this, `<`, `min()`, `sorted()` ... work directly on fitness values.
+# Lower is better.
+
+WORST_FITNESS = (float("inf"), float("inf"))
+
+
 def calculate_fitness(individual, constraints=None):
+    """Return the fitness pair (hard_penalty, soft_penalty). Lower is better."""
+    return calculate_penalties(individual, constraints)
 
-    hard_penalty, soft_penalty = calculate_penalties(individual, constraints)
 
-    return hard_penalty + soft_penalty
+def add_fitness(first, second):
+    """Combine two fitness pairs (e.g. two parents / two children).
+
+    Hard and soft are added separately, so the hard part still decides first.
+    """
+    return (first[0] + second[0], first[1] + second[1])
+
+
+def mean_fitness(values):
+    """Average of fitness pairs, component by component."""
+    count = len(values)
+    return (
+        sum(value[0] for value in values) / count,
+        sum(value[1] for value in values) / count,
+    )

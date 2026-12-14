@@ -1,8 +1,20 @@
 import random
 
+from shared.fitness import WORST_FITNESS, add_fitness
+
 
 def roulette_wheel_selection(population, fitness_scores):
-    weights = [1 / (1 + max(0, score)) for score in fitness_scores]
+    # A roulette wheel needs one positive number per individual, but fitness is
+    # a (hard, soft) pair that must never be summed.  So the wheel slices are
+    # built from the lexicographic RANK (best = biggest slice); individuals with
+    # exactly the same fitness share the same slice.
+    order = sorted(range(len(population)), key=lambda i: fitness_scores[i])
+    weights = [0.0] * len(population)
+    rank = 0
+    for position, index in enumerate(order):
+        if position > 0 and fitness_scores[index] != fitness_scores[order[position - 1]]:
+            rank = position
+        weights[index] = 0.95 ** rank
     return random.choices(population, weights=weights, k=2)
 
 
@@ -29,12 +41,12 @@ def select_best_parents(population, fitness_scores, fitness_function, best_appro
     ]
 
     best_parents = None
-    best_score = float("inf")
+    best_score = WORST_FITNESS
     best_name = "N/A"
 
     for name, method in methods:
         parents = method(population, fitness_scores)
-        score = fitness_function(parents[0]) + fitness_function(parents[1])
+        score = add_fitness(fitness_function(parents[0]), fitness_function(parents[1]))
         if score < best_score:
             best_parents = parents
             best_score = score

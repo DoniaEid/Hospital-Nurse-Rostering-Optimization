@@ -1,5 +1,7 @@
 import random
 
+from shared.fitness import WORST_FITNESS, mean_fitness
+
 
 def elitism_survivor_selection(population, fitness_scores, population_size):
     ranked = sorted(zip(population, fitness_scores), key=lambda item: item[1])
@@ -21,12 +23,12 @@ def best_survivors(population, fitness_scores, population_size, fitness_function
     ]
 
     best_result = None
-    best_score = float("inf")
+    best_score = WORST_FITNESS
     best_name = "N/A"
 
     for name, method in methods:
         selected = method(population, fitness_scores, population_size)
-        score = sum(fitness_function(item) for item in selected) / len(selected)
+        score = mean_fitness([fitness_function(item) for item in selected])
         if score < best_score:
             best_result = selected
             best_score = score

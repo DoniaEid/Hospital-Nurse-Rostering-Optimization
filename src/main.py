@@ -58,26 +58,39 @@ bt_fitness, bt_hard, bt_soft, bt_best = run_bt(
     shifts,
     nurses,
     coverage,
+    shift_on_requests,
+    shift_off_requests,
+    shift_durations,
+    forbidden_shifts,
+    nurse_min_minutes,
+    nurse_max_minutes,
     constraints=load_constraints()
 )
 
 # Final Comparison
+# Fitness is the pair (hard, soft); Python compares pairs left to right, so the
+# smaller hard penalty wins and the soft penalty only breaks a tie.
 print("\n========== FINAL COMPARISON ==========")
 
 print("\nGenetic Algorithm (GA)")
-print("Fitness:", ga_fitness)
+print("Fitness (hard, soft):", ga_fitness)
 print("Hard Violations:", ga_hard)
 print("Soft Violations:", ga_soft)
 
 print("\nMemetic Algorithm (MA)")
-print("Fitness:", ma_fitness)
+print("Fitness (hard, soft):", ma_fitness)
 print("Hard Violations:", ma_hard)
 print("Soft Violations:", ma_soft)
 
 print("\nBacktracking Search")
-print("Fitness:", bt_fitness)
+print("Fitness (hard, soft):", bt_fitness)
 print("Hard Violations:", bt_hard)
 print("Soft Violations:", bt_soft)
+
+
+results = {"GA": ga_fitness, "MA": ma_fitness, "Backtracking": bt_fitness}
+winner = min(results, key=results.get)
+print("\nBest algorithm (fewest hard, then fewest soft):", winner)
 
 
 # Print GA Best Schedule

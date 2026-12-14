@@ -23,6 +23,10 @@ The application reads the rules from `Dataset/Instance3.txt`.
 
 ## Penalty values
 
+- Schedules are **not** ranked by adding hard and soft together. Fitness is the pair `(hard, soft)`, compared in order:
+  1. fewer hard penalty is better;
+  2. if the hard penalty is equal, fewer soft penalty is better;
+  3. if both are equal, the schedules are tied.
 - Each hard violation adds `100`.
 - Contract soft violations add `10` per unit. Minute differences are converted to hours before applying the penalty.
 - Coverage and request penalties use the exact weights in the dataset.

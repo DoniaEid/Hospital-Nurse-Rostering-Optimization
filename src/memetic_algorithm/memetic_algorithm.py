@@ -1,5 +1,5 @@
 
-from shared.fitness import calculate_fitness, calculate_penalties
+from shared.fitness import WORST_FITNESS, calculate_fitness, calculate_penalties
 from shared.parent_selection import select_best_parents as select_parents
 from shared.crossover import best_crossover as crossover
 from shared.mutation import best_mutation as mutate
@@ -20,7 +20,7 @@ def run_memetic_algorithm(
         raise ValueError("Initial population cannot be empty")
 
     best_individual = None
-    best_fitness = float("inf")
+    best_fitness = WORST_FITNESS
     best_approaches = {}
 
     def fitness(individual):

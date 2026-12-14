@@ -3,7 +3,6 @@ import copy
 import io
 import random
 import sys
-import time
 from pathlib import Path
 
 import pandas as pd
@@ -48,7 +47,15 @@ mutations = st.sidebar.number_input(
     "Mutations per child", min_value=1, max_value=10, value=2
 )
 show_details = st.sidebar.checkbox("Show GA / MA approach analysis", value=True)
-
+st.sidebar.subheader("Backtracking")
+bt_seeds = st.sidebar.number_input(
+    "Improvement seeds", min_value=1, max_value=200, value=4, step=1,
+    help="Number of independent random-swap improvement attempts after the first valid roster is found."
+)
+bt_iterations = st.sidebar.number_input(
+    "Iterations per seed", min_value=100, max_value=200000, value=5000, step=500,
+    help="Number of same-day swaps tried in each improvement attempt."
+)
 
 def show_schedule(schedule):
     data = {
@@ -166,7 +173,8 @@ with instance_tab:
         ("11. Maximum working weekends", "A weekend counts as worked if the nurse works Saturday or Sunday. The number should not exceed the contract limit.", "Soft"),
         ("12. Shift-on requests", "The nurse is asked to work a specific shift on a specific day. Missing the request adds its dataset weight.", "Soft"),
         ("13. Shift-off requests", "The nurse is asked not to work a specific shift on a specific day. Assigning it adds its dataset weight.", "Soft"),
-        ("14. Coverage requirement", "Each day and shift has a required number of nurses. Understaffing and overstaffing use their separate dataset weights.", "Soft"),
+        ("14. Minimum coverage", "Each day and shift must have at least the required number of nurses. Every missing nurse is a hard violation.", "Hard"),
+        ("15. Overstaffing", "Having more nurses than required adds the over weight from the dataset.", "Soft"),
     ]
 
     guide_columns = st.columns(2)
@@ -186,7 +194,9 @@ with instance_tab:
     st.markdown(
         "<div class='constraint-card'><div class='constraint-title'>Penalty Scoring</div>"
         "<div class='constraint-description'>Each hard violation adds <b>100 points</b>, and each soft penalty uses <b>1 point</b>. "
-        "The final fitness is the direct sum of hard and soft penalties. "
+        "Schedules are <b>not</b> ranked by adding the two together. The fitness is the pair (hard, soft), "
+        "compared in order: (1) fewer hard penalty is better, (2) if the hard penalty is equal, fewer soft penalty is better, "
+        "(3) if both are equal, the schedules are tied. "
         "Coverage and request penalties use their configured dataset weights.</div>"
         "</div>",
         unsafe_allow_html=True,
@@ -255,7 +265,8 @@ with run_tab:
                         current, total, best = values
                         progress.progress(min(current / total, 1.0))
                         status.caption(
-                            f"Generation {current}/{total} | Best fitness: {best:.2f}"
+                            f"Generation {current}/{total} | "
+                            f"Best: hard {best[0]:.0f}, soft {best[1]:.2f}"
                         )
                         fitness_history.append(best)
                     else:
@@ -284,13 +295,18 @@ with run_tab:
                         else:
                             answer = run_backtracking(
                                 days, shifts, nurses, coverage,
+                                shift_on_requests, shift_off_requests,
+                                shift_durations, forbidden_shifts,
+                                nurse_min_minutes, nurse_max_minutes,
                                 constraints=constraints,
                                 progress_callback=callback,
+                                improvement_seeds=int(bt_seeds),
+                                improvement_iterations=int(bt_iterations),
                             )
 
                     fitness, hard, soft, schedule = answer
                     results[algorithm] = {
-                        "fitness": fitness,
+                        "fitness": fitness,  # (hard, soft) pair
                         "hard": hard,
                         "soft": soft,
                         "schedule": schedule,
@@ -314,17 +330,27 @@ with run_tab:
         for name, result in results.items():
             st.subheader(name)
             col1, col2, col3 = st.columns(3)
-            col1.metric("Fitness", round(result["fitness"], 2))
-            col2.metric("Hard violations", round(result["hard"], 2))
-            col3.metric("Soft violations", round(result["soft"], 2))
+            col1.metric("Hard penalty", round(result["hard"], 2))
+            col2.metric("Soft penalty", round(result["soft"], 2))
+            col3.metric(
+                "Feasible (no hard violations)",
+                "Yes" if result["hard"] == 0 else "No",
+            )
 
             if name in ("GA", "MA") and result["fitness_history"]:
-                st.subheader(f"{name} Fitness per Generation")
-                fitness_df = pd.DataFrame({
+                st.subheader(f"{name} Progress per Generation")
+                st.caption(
+                    "Best solution so far, compared hard first and then soft. "
+                    "Soft may rise when a hard violation is removed."
+                )
+                history_df = pd.DataFrame({
                     "Generation": range(1, len(result["fitness_history"]) + 1),
-                    "Fitness": result["fitness_history"],
+                    "Hard penalty": [value[0] for value in result["fitness_history"]],
+                    "Soft penalty": [value[1] for value in result["fitness_history"]],
                 }).set_index("Generation")
-                st.line_chart(fitness_df, use_container_width=True)
+                hard_col, soft_col = st.columns(2)
+                hard_col.line_chart(history_df[["Hard penalty"]], use_container_width=True)
+                soft_col.line_chart(history_df[["Soft penalty"]], use_container_width=True)
 
             if name in ("GA", "MA") and result.get("approach_stats") and show_details:
                 st.subheader(f"Best {name} Approach for Each Operation")
@@ -359,64 +385,29 @@ with run_tab:
             st.divider()
 
         st.header("Algorithm Comparison")
-
-        # One row per algorithm; lower fitness / penalties / runtime are better.
         comparison = []
         for name, result in results.items():
             comparison.append({
                 "Algorithm": name,
-                "Fitness": float(result["fitness"]),
-                "Hard Violations": float(result["hard"]),
-                "Soft Violations": float(result["soft"]),
+                "Hard Penalty": round(result["hard"], 2),
+                "Soft Penalty": round(result["soft"], 2),
             })
-        comparison_df = pd.DataFrame(comparison).sort_values("Fitness").reset_index(drop=True)
-
-        best = comparison_df.iloc[0]
-        c1, c2, c3 = st.columns(3)
-        c1.metric("Best fitness", f'{best["Fitness"]:.2f}', best["Algorithm"])
-        c2.metric("Hard violations", f'{best["Hard Violations"]:.2f}', best["Algorithm"])
-        c3.metric("Soft violations", f'{best["Soft Violations"]:.2f}', best["Algorithm"])
-
-        st.dataframe(
-            comparison_df.style.format({
-                "Fitness": "{:.2f}", "Hard Violations": "{:.2f}",
-                "Soft Violations": "{:.2f}"
-            }),
-            hide_index=True, use_container_width=True
+        st.caption(
+            "Ranking rule: fewer hard penalty is better; if equal, fewer soft "
+            "penalty is better; if both are equal, the algorithms are tied. "
+            "The two values are never added together."
         )
+        comparison_df = pd.DataFrame(comparison).sort_values(
+            ["Hard Penalty", "Soft Penalty"], kind="stable"
+        ).reset_index(drop=True)
+        comparison_df.insert(0, "Rank", comparison_df.index + 1)
+        st.dataframe(comparison_df, hide_index=True, use_container_width=True)
 
-        st.subheader("1. Overall Fitness Ranking")
-        st.caption("Lower fitness indicates a better schedule. Fitness is shown as returned by each algorithm.")
-        st.bar_chart(comparison_df.set_index("Algorithm")[["Fitness"]], use_container_width=True)
-
-        st.subheader("2. Hard and Soft Penalties")
-        st.caption("Side-by-side comparison of the two penalty components.")
-        st.bar_chart(
-            comparison_df.set_index("Algorithm")[["Hard Violations", "Soft Violations"]],
-            use_container_width=True
-        )
-
-        # Compare convergence only for evolutionary algorithms.
-        histories = {
-            name: result["fitness_history"]
-            for name, result in results.items()
-            if name in ("GA", "MA") and result.get("fitness_history")
-        }
-        if histories:
-            st.subheader("3. Convergence: GA vs MA")
-            st.caption("Best fitness reported at each generation. A lower curve means better fitness; BT has no generation history.")
-            max_length = max(len(values) for values in histories.values())
-            convergence = pd.DataFrame({
-                name: pd.Series(values, index=range(1, len(values) + 1))
-                for name, values in histories.items()
-            })
-            convergence.index.name = "Generation"
-            st.line_chart(convergence, use_container_width=True)
+        st.subheader("Hard vs Soft Penalty")
+        penalties_chart = comparison_df.set_index("Algorithm")[[
+            "Hard Penalty", "Soft Penalty"
+        ]]
+        st.bar_chart(penalties_chart, use_container_width=True)
 
         winner = comparison_df.iloc[0]
-        st.success(
-            f'Best result by fitness: {winner["Algorithm"]} | '
-            f'Fitness: {winner["Fitness"]:.2f} | '
-            f'Hard: {winner["Hard Violations"]:.2f} | '
-            f'Soft: {winner["Soft Violations"]:.2f}'
-        )
+        st.success(f"Best result: {winner['Algorithm']} | Hard: {winner['Hard Penalty']} | Soft: {winner['Soft Penalty']}")

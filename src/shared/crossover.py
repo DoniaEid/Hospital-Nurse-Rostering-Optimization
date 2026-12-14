@@ -1,5 +1,5 @@
 import random
-from shared.fitness import calculate_fitness
+from shared.fitness import WORST_FITNESS, add_fitness
 
 
 def one_point_crossover(parent1, parent2):
@@ -47,12 +47,12 @@ def best_crossover(parent1, parent2, fitness_function, best_approaches):
     ]
 
     best_children = None
-    best_score = float("inf")
+    best_score = WORST_FITNESS
     best_name = "N/A"
 
     for name, method in methods:
         children = method(parent1, parent2)
-        score = fitness_function(children[0]) + fitness_function(children[1])
+        score = add_fitness(fitness_function(children[0]), fitness_function(children[1]))
         if score < best_score:
             best_children = children
             best_score = score
