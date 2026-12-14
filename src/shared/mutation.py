@@ -2,16 +2,6 @@ import copy
 import random
 from shared.fitness import calculate_fitness
 
-
-def random_reset_mutation(individual, shifts):
-    nurse = random.randrange(len(individual))
-    day = random.randrange(len(individual[nurse]))
-    choices = shifts + ["OFF"]
-    choices.remove(individual[nurse][day])
-    individual[nurse][day] = random.choice(choices)
-    return individual
-
-
 def swap_days_mutation(individual, shifts=None):
     nurse = random.randrange(len(individual))
     if len(individual[nurse]) > 1:
@@ -30,7 +20,6 @@ def swap_nurses_mutation(individual, shifts=None):
 
 def best_mutation(individual, shifts, fitness_function, best_approaches):
     methods = [
-        ("Random Reset", random_reset_mutation),
         ("Swap Days", swap_days_mutation),
         ("Swap Nurses", swap_nurses_mutation)
     ]

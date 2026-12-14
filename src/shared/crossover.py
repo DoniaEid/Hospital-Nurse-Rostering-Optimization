@@ -22,28 +22,10 @@ def two_point_crossover(parent1, parent2):
         child2.append(row2[:point1] + row1[point1:point2] + row2[point2:])
     return child1, child2
 
-
-def uniform_crossover(parent1, parent2):
-    child1, child2 = [], []
-    for row1, row2 in zip(parent1, parent2):
-        new1, new2 = [], []
-        for a, b in zip(row1, row2):
-            if random.random() < 0.5:
-                new1.append(a)
-                new2.append(b)
-            else:
-                new1.append(b)
-                new2.append(a)
-        child1.append(new1)
-        child2.append(new2)
-    return child1, child2
-
-
 def best_crossover(parent1, parent2, fitness_function, best_approaches):
     methods = [
         ("One-Point", one_point_crossover),
         ("Two-Point", two_point_crossover),
-        ("Uniform", uniform_crossover)
     ]
 
     best_children = None
