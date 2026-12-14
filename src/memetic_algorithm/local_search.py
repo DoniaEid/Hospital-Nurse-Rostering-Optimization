@@ -97,11 +97,11 @@ def local_search(individual, shifts, max_attempts=10, constraints=None):
         # Select the best candidate
         if candidates:
 
-            candidate_score, candidate = min(
+            candidate_score, candidate = max(
                 candidates, key=lambda item: item[0]
             )
 
-            if candidate_score < best_score:
+            if candidate_score > best_score:
                 best_individual = candidate
                 best_score = candidate_score
             else:

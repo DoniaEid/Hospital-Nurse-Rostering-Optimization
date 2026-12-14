@@ -8,7 +8,7 @@ def roulette_wheel_selection(population, fitness_scores):
     # a (hard, soft) pair that must never be summed.  So the wheel slices are
     # built from the lexicographic RANK (best = biggest slice); individuals with
     # exactly the same fitness share the same slice.
-    order = sorted(range(len(population)), key=lambda i: fitness_scores[i])
+    order = sorted(range(len(population)), key=lambda i: fitness_scores[i], reverse=True)
     weights = [0.0] * len(population)
     rank = 0
     for position, index in enumerate(order):
@@ -21,13 +21,13 @@ def roulette_wheel_selection(population, fitness_scores):
 def tournament_selection(population, fitness_scores):
     first = random.sample(range(len(population)), min(3, len(population)))
     second = random.sample(range(len(population)), min(3, len(population)))
-    parent1 = min(first, key=lambda i: fitness_scores[i])
-    parent2 = min(second, key=lambda i: fitness_scores[i])
+    parent1 = max(first, key=lambda i: fitness_scores[i])
+    parent2 = max(second, key=lambda i: fitness_scores[i])
     return population[parent1], population[parent2]
 
 
 def rank_selection(population, fitness_scores):
-    ranked = sorted(zip(population, fitness_scores), key=lambda item: item[1])
+    ranked = sorted(zip(population, fitness_scores), key=lambda item: item[1], reverse=True)
     weights = list(range(len(ranked), 0, -1))
     choices = [item[0] for item in ranked]
     return random.choices(choices, weights=weights, k=2)
@@ -47,7 +47,7 @@ def select_best_parents(population, fitness_scores, fitness_function, best_appro
     for name, method in methods:
         parents = method(population, fitness_scores)
         score = add_fitness(fitness_function(parents[0]), fitness_function(parents[1]))
-        if score < best_score:
+        if score > best_score:
             best_parents = parents
             best_score = score
             best_name = name

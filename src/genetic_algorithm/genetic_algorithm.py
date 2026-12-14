@@ -24,9 +24,9 @@ def run_genetic_algorithm(
 
         fitness_scores = [fitness(individual) for individual in population]
 
-        current_index = fitness_scores.index(min(fitness_scores))
+        current_index = fitness_scores.index(max(fitness_scores))
 
-        if fitness_scores[current_index] < best_fitness:
+        if fitness_scores[current_index] > best_fitness:
             best_fitness = fitness_scores[current_index]
             best_individual = [row[:] for row in population[current_index]]
 
@@ -64,10 +64,10 @@ def run_genetic_algorithm(
             best_approaches
         )
 
-        generation_best = min(fitness(individual) for individual in population)
+        generation_best = max(fitness(individual) for individual in population)
 
-        if generation_best < best_fitness:
-            candidate = min(population, key=fitness)
+        if generation_best > best_fitness:
+            candidate = max(population, key=fitness)
             best_individual = [row[:] for row in candidate]
             best_fitness = generation_best
 

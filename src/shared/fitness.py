@@ -178,42 +178,35 @@ def calculate_penalties(individual, constraints=None):
     return hard_penalty, soft_penalty
 
 
-# ==========================================
-# Lexicographic fitness  (hard first, then soft)
-# ==========================================
-#
-# A schedule is NOT scored with a single summed number.  Its fitness is the
-# pair (hard_penalty, soft_penalty).  Python compares tuples left to right, so
-# for any two schedules a and b:
-#
-#   1. the one with the smaller hard penalty is better;
-#   2. if the hard penalties are equal, the one with the smaller soft
-#      penalty is better;
-#   3. if both are equal, the two schedules are tied.
-#
-# Because of this, `<`, `min()`, `sorted()` ... work directly on fitness values.
-# Lower is better.
+# Fitness is the pair (hard_fitness, soft_fitness). Higher is better.
+# Tuples compare left to right, so the hard part always decides first.
+# (1.0, 1.0) is a perfect schedule.
 
-WORST_FITNESS = (float("inf"), float("inf"))
+WORST_FITNESS = (0.0, 0.0)
+
+
+def to_fitness(hard, soft):
+    return (1 / (1 + hard), 1 / (1 + soft))
+
+
+def to_penalties(fitness):
+    return tuple(round(1 / value - 1, 6) for value in fitness)
 
 
 def calculate_fitness(individual, constraints=None):
-    """Return the fitness pair (hard_penalty, soft_penalty). Lower is better."""
-    return calculate_penalties(individual, constraints)
+    hard, soft = calculate_penalties(individual, constraints)
+    return (1 / (1 + hard), 1 / (1 + soft))
 
 
 def add_fitness(first, second):
-    """Combine two fitness pairs (e.g. two parents / two children).
-
-    Hard and soft are added separately, so the hard part still decides first.
-    """
-    return (first[0] + second[0], first[1] + second[1])
+    a, b = to_penalties(first), to_penalties(second)
+    return to_fitness(a[0] + b[0], a[1] + b[1])
 
 
 def mean_fitness(values):
-    """Average of fitness pairs, component by component."""
-    count = len(values)
-    return (
-        sum(value[0] for value in values) / count,
-        sum(value[1] for value in values) / count,
+    penalties = [to_penalties(value) for value in values]
+    count = len(penalties)
+    return to_fitness(
+        sum(p[0] for p in penalties) / count,
+        sum(p[1] for p in penalties) / count,
     )

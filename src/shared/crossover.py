@@ -35,7 +35,7 @@ def best_crossover(parent1, parent2, fitness_function, best_approaches):
     for name, method in methods:
         children = method(parent1, parent2)
         score = add_fitness(fitness_function(children[0]), fitness_function(children[1]))
-        if score < best_score:
+        if score > best_score:
             best_children = children
             best_score = score
             best_name = name

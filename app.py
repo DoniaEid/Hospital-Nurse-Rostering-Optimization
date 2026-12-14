@@ -5,6 +5,7 @@ import random
 import sys
 from pathlib import Path
 
+import altair as alt
 import pandas as pd
 import streamlit as st
 
@@ -13,6 +14,7 @@ sys.path.insert(0, str(ROOT / "src"))
 
 from shared.instance import load_constraints
 from shared.population import create_population
+from shared.fitness import to_penalties
 from genetic_algorithm.genetic_algorithm import run_genetic_algorithm
 from memetic_algorithm.memetic_algorithm import run_memetic_algorithm
 from backtracking.backtracking_algorithm import run_backtracking
@@ -56,6 +58,37 @@ bt_iterations = st.sidebar.number_input(
     "Iterations per seed", min_value=100, max_value=200000, value=5000, step=500,
     help="Number of same-day swaps tried in each improvement attempt."
 )
+
+def score_values(result):
+    """All penalty and fitness values of one algorithm, including totals."""
+    hard, soft = result["hard"], result["soft"]
+    hard_fitness, soft_fitness = result["fitness"]
+    total = hard + soft
+    return {
+        "Hard penalty": hard,
+        "Soft penalty": soft,
+        "Total penalty": total,
+        "Hard fitness": hard_fitness,
+        "Soft fitness": soft_fitness,
+        "Total fitness": 1 / (1 + total),
+    }
+
+
+def score_chart(table, column, number_format):
+    """One bar per algorithm with its value written above it."""
+    base = alt.Chart(table).encode(
+        x=alt.X("Algorithm:N", sort=None, title=None, axis=alt.Axis(labelAngle=0)),
+        y=alt.Y(f"{column}:Q", title=None),
+    )
+    bars = base.mark_bar().encode(
+        color=alt.Color("Algorithm:N", legend=None),
+        tooltip=["Algorithm", alt.Tooltip(f"{column}:Q", format=number_format)],
+    )
+    labels = base.mark_text(dy=-8, color="gray").encode(
+        text=alt.Text(f"{column}:Q", format=number_format)
+    )
+    return (bars + labels).properties(title=column, height=260)
+
 
 def show_schedule(schedule):
     data = {
@@ -193,9 +226,9 @@ with instance_tab:
 
     st.markdown(
         "<div class='constraint-card'><div class='constraint-title'>Penalty Scoring</div>"
-        "<div class='constraint-description'>Each hard violation adds <b>100 points</b>, and each soft penalty uses <b>1 point</b>. "
-        "Schedules are <b>not</b> ranked by adding the two together. The fitness is the pair (hard, soft), "
-        "compared in order: (1) fewer hard penalty is better, (2) if the hard penalty is equal, fewer soft penalty is better, "
+        "<div class='constraint-description'>Lower penalty is better; fitness = 1 / (1 + penalty), so higher fitness is better. Each hard violation adds <b>100 points</b>, and each soft penalty uses <b>1 point</b>. "
+        "Schedules are <b>not</b> ranked by adding the two together. The fitness is the pair (hard fitness, soft fitness), "
+        "compared in order: (1) higher hard fitness is better, (2) if equal, higher soft fitness is better, "
         "(3) if both are equal, the schedules are tied. "
         "Coverage and request penalties use their configured dataset weights.</div>"
         "</div>",
@@ -262,7 +295,8 @@ with run_tab:
 
                 def callback(*values):
                     if algorithm in ("GA", "MA"):
-                        current, total, best = values
+                        current, total, best_fitness = values
+                        best = to_penalties(best_fitness)
                         progress.progress(min(current / total, 1.0))
                         status.caption(
                             f"Generation {current}/{total} | "
@@ -329,12 +363,15 @@ with run_tab:
 
         for name, result in results.items():
             st.subheader(name)
-            col1, col2, col3 = st.columns(3)
-            col1.metric("Hard penalty", round(result["hard"], 2))
-            col2.metric("Soft penalty", round(result["soft"], 2))
-            col3.metric(
-                "Feasible (no hard violations)",
-                "Yes" if result["hard"] == 0 else "No",
+            values = score_values(result)
+            for kind, number_format in (("penalty", ",.2f"), ("fitness", ".6f")):
+                columns = st.columns(3)
+                for column, part in zip(columns, ("Hard", "Soft", "Total")):
+                    label = f"{part} {kind}"
+                    column.metric(label, format(values[label], number_format))
+            st.caption(
+                "Feasible (no hard violations): "
+                + ("Yes" if result["hard"] == 0 else "No")
             )
 
             if name in ("GA", "MA") and result["fitness_history"]:
@@ -351,6 +388,12 @@ with run_tab:
                 hard_col, soft_col = st.columns(2)
                 hard_col.line_chart(history_df[["Hard penalty"]], use_container_width=True)
                 soft_col.line_chart(history_df[["Soft penalty"]], use_container_width=True)
+                fitness_df = (1 / (1 + history_df)).rename(columns={
+                    "Hard penalty": "Hard fitness",
+                    "Soft penalty": "Soft fitness",
+                })
+                hard_col.line_chart(fitness_df[["Hard fitness"]], use_container_width=True)
+                soft_col.line_chart(fitness_df[["Soft fitness"]], use_container_width=True)
 
             if name in ("GA", "MA") and result.get("approach_stats") and show_details:
                 st.subheader(f"Best {name} Approach for Each Operation")
@@ -385,29 +428,42 @@ with run_tab:
             st.divider()
 
         st.header("Algorithm Comparison")
-        comparison = []
-        for name, result in results.items():
-            comparison.append({
-                "Algorithm": name,
-                "Hard Penalty": round(result["hard"], 2),
-                "Soft Penalty": round(result["soft"], 2),
-            })
-        st.caption(
-            "Ranking rule: fewer hard penalty is better; if equal, fewer soft "
-            "penalty is better; if both are equal, the algorithms are tied. "
-            "The two values are never added together."
-        )
-        comparison_df = pd.DataFrame(comparison).sort_values(
-            ["Hard Penalty", "Soft Penalty"], kind="stable"
+        comparison_df = pd.DataFrame(
+            [{"Algorithm": name, **score_values(result)}
+             for name, result in results.items()]
+        ).sort_values(
+            ["Hard penalty", "Soft penalty"], kind="stable"
         ).reset_index(drop=True)
         comparison_df.insert(0, "Rank", comparison_df.index + 1)
-        st.dataframe(comparison_df, hide_index=True, use_container_width=True)
+        st.caption(
+            "Ranking: higher hard fitness (fewer hard penalty) wins; if equal, "
+            "higher soft fitness wins. Totals are shown for information only."
+        )
+        st.dataframe(
+            comparison_df,
+            hide_index=True,
+            use_container_width=True,
+            column_config={
+                label: st.column_config.NumberColumn(format="%.6f")
+                for label in ("Hard fitness", "Soft fitness", "Total fitness")
+            },
+        )
 
-        st.subheader("Hard vs Soft Penalty")
-        penalties_chart = comparison_df.set_index("Algorithm")[[
-            "Hard Penalty", "Soft Penalty"
-        ]]
-        st.bar_chart(penalties_chart, use_container_width=True)
+        for heading, kind, number_format in (
+            ("Penalty (lower is better)", "penalty", ",.0f"),
+            ("Fitness (higher is better)", "fitness", ".3g"),
+        ):
+            st.subheader(heading)
+            columns = st.columns(3)
+            for column, part in zip(columns, ("Hard", "Soft", "Total")):
+                column.altair_chart(
+                    score_chart(comparison_df, f"{part} {kind}", number_format),
+                    use_container_width=True,
+                )
 
         winner = comparison_df.iloc[0]
-        st.success(f"Best result: {winner['Algorithm']} | Hard: {winner['Hard Penalty']} | Soft: {winner['Soft Penalty']}")
+        st.success(
+            f"Best result: {winner['Algorithm']} | "
+            f"Hard penalty: {winner['Hard penalty']:,.0f} | "
+            f"Soft penalty: {winner['Soft penalty']:,.2f}"
+        )

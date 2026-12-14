@@ -68,8 +68,8 @@ bt_fitness, bt_hard, bt_soft, bt_best = run_bt(
 )
 
 # Final Comparison
-# Fitness is the pair (hard, soft); Python compares pairs left to right, so the
-# smaller hard penalty wins and the soft penalty only breaks a tie.
+# Fitness is the pair (hard, soft); higher is better. Python compares pairs left
+# to right, so hard fitness decides first and soft fitness only breaks a tie.
 print("\n========== FINAL COMPARISON ==========")
 
 print("\nGenetic Algorithm (GA)")
@@ -89,7 +89,7 @@ print("Soft Violations:", bt_soft)
 
 
 results = {"GA": ga_fitness, "MA": ma_fitness, "Backtracking": bt_fitness}
-winner = min(results, key=results.get)
+winner = max(results, key=results.get)
 print("\nBest algorithm (fewest hard, then fewest soft):", winner)
 
 

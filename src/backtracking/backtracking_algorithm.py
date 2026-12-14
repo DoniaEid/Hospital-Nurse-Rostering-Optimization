@@ -164,12 +164,12 @@ def run_backtracking(
                 candidate[second][day], candidate[first][day]
             )
             hard_penalty, soft_penalty = calculate_penalties(candidate, constraints)
-            proposed_fitness = (hard_penalty, soft_penalty)
+            proposed_fitness = calculate_fitness(candidate, constraints)
 
             # Equal-cost exchanges allow the search to move across plateaus.
-            if hard_penalty == 0 and proposed_fitness <= candidate_fitness:
+            if hard_penalty == 0 and proposed_fitness >= candidate_fitness:
                 candidate_fitness = proposed_fitness
-                if proposed_fitness < best_fitness:
+                if proposed_fitness > best_fitness:
                     best_fitness = proposed_fitness
                     best_schedule = [row[:] for row in candidate]
             else:
