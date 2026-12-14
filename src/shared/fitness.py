@@ -61,7 +61,7 @@ def calculate_penalties(individual, constraints=None):
         assigned = sum(row[day] == shift for row in individual)
 
         if assigned < required:
-            soft_penalty += (required - assigned) * under_weight
+            hard_penalty += (required - assigned) * under_weight
         else:
             soft_penalty += (assigned - required) * over_weight
 

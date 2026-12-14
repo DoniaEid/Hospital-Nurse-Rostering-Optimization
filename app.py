@@ -3,6 +3,7 @@ import copy
 import io
 import random
 import sys
+import time
 from pathlib import Path
 
 import pandas as pd
@@ -358,26 +359,64 @@ with run_tab:
             st.divider()
 
         st.header("Algorithm Comparison")
+
+        # One row per algorithm; lower fitness / penalties / runtime are better.
         comparison = []
         for name, result in results.items():
             comparison.append({
                 "Algorithm": name,
-                "Fitness": round(result["fitness"], 2),
-                "Hard Violations": round(result["hard"], 2),
-                "Soft Violations": round(result["soft"], 2),
+                "Fitness": float(result["fitness"]),
+                "Hard Violations": float(result["hard"]),
+                "Soft Violations": float(result["soft"]),
             })
-        comparison_df = pd.DataFrame(comparison).sort_values("Fitness")
-        st.dataframe(comparison_df, hide_index=True, use_container_width=True)
+        comparison_df = pd.DataFrame(comparison).sort_values("Fitness").reset_index(drop=True)
 
-        st.subheader("Fitness Comparison")
-        fitness_chart = comparison_df.set_index("Algorithm")[["Fitness"]]
-        st.bar_chart(fitness_chart, use_container_width=True)
+        best = comparison_df.iloc[0]
+        c1, c2, c3 = st.columns(3)
+        c1.metric("Best fitness", f'{best["Fitness"]:.2f}', best["Algorithm"])
+        c2.metric("Hard violations", f'{best["Hard Violations"]:.2f}', best["Algorithm"])
+        c3.metric("Soft violations", f'{best["Soft Violations"]:.2f}', best["Algorithm"])
 
-        st.subheader("Hard vs Soft Violations")
-        penalties_chart = comparison_df.set_index("Algorithm")[[
-            "Hard Violations", "Soft Violations"
-        ]]
-        st.bar_chart(penalties_chart, use_container_width=True)
+        st.dataframe(
+            comparison_df.style.format({
+                "Fitness": "{:.2f}", "Hard Violations": "{:.2f}",
+                "Soft Violations": "{:.2f}"
+            }),
+            hide_index=True, use_container_width=True
+        )
+
+        st.subheader("1. Overall Fitness Ranking")
+        st.caption("Lower fitness indicates a better schedule. Fitness is shown as returned by each algorithm.")
+        st.bar_chart(comparison_df.set_index("Algorithm")[["Fitness"]], use_container_width=True)
+
+        st.subheader("2. Hard and Soft Penalties")
+        st.caption("Side-by-side comparison of the two penalty components.")
+        st.bar_chart(
+            comparison_df.set_index("Algorithm")[["Hard Violations", "Soft Violations"]],
+            use_container_width=True
+        )
+
+        # Compare convergence only for evolutionary algorithms.
+        histories = {
+            name: result["fitness_history"]
+            for name, result in results.items()
+            if name in ("GA", "MA") and result.get("fitness_history")
+        }
+        if histories:
+            st.subheader("3. Convergence: GA vs MA")
+            st.caption("Best fitness reported at each generation. A lower curve means better fitness; BT has no generation history.")
+            max_length = max(len(values) for values in histories.values())
+            convergence = pd.DataFrame({
+                name: pd.Series(values, index=range(1, len(values) + 1))
+                for name, values in histories.items()
+            })
+            convergence.index.name = "Generation"
+            st.line_chart(convergence, use_container_width=True)
 
         winner = comparison_df.iloc[0]
-        st.success(f"Best result: {winner['Algorithm']} | Fitness: {winner['Fitness']} | Hard: {winner['Hard Violations']} | Soft: {winner['Soft Violations']}")
+        st.success(
+            f'Best result by fitness: {winner["Algorithm"]} | '
+            f'Fitness: {winner["Fitness"]:.2f} | '
+            f'Hard: {winner["Hard Violations"]:.2f} | '
+            f'Soft: {winner["Soft Violations"]:.2f}'
+        )
